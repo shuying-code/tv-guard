@@ -1,0 +1,94 @@
+#[cfg(windows)]
+use anyhow::Result;
+#[cfg(windows)]
+use std::ffi::OsString;
+#[cfg(windows)]
+use std::path::PathBuf;
+#[cfg(windows)]
+use std::time::Duration;
+
+#[cfg(windows)]
+windows_service::define_windows_service!(ffi_service_main, tv_guard_service_main);
+
+#[cfg(windows)]
+pub fn run_service(default_config: PathBuf) -> Result<()> {
+    let _ = default_config;
+    windows_service::service_dispatcher::start("TvGuard", ffi_service_main)
+        .map_err(|error| anyhow::anyhow!("启动 Windows 服务失败: {error}"))?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn tv_guard_service_main(arguments: Vec<OsString>) {
+    let config_path = parse_config_arg(&arguments).unwrap_or_else(|| PathBuf::from("config.toml"));
+    if let Err(error) = run_service_impl(config_path) {
+        tracing::error!("Windows 服务运行失败: {error:#}");
+    }
+}
+
+#[cfg(windows)]
+fn parse_config_arg(arguments: &[OsString]) -> Option<PathBuf> {
+    let mut iter = arguments.iter();
+    while let Some(arg) = iter.next() {
+        if arg == "--config" {
+            return iter.next().map(PathBuf::from);
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn run_service_impl(config_path: PathBuf) -> Result<()> {
+    use windows_service::service::{
+        ServiceControl, ServiceControlAccept, ServiceExitCode, ServiceState, ServiceStatus,
+        ServiceType,
+    };
+    use windows_service::service_control_handler::{self, ServiceControlHandlerResult};
+
+    let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
+    let mut shutdown_tx = Some(shutdown_tx);
+    let event_handler = move |event| -> ServiceControlHandlerResult {
+        match event {
+            ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
+            ServiceControl::Stop => {
+                if let Some(tx) = shutdown_tx.take() {
+                    let _ = tx.send(());
+                }
+                ServiceControlHandlerResult::NoError
+            }
+            _ => ServiceControlHandlerResult::NotImplemented,
+        }
+    };
+    let status_handle = service_control_handler::register("TvGuard", event_handler)
+        .map_err(|error| anyhow::anyhow!("注册服务控制处理器失败: {error}"))?;
+    status_handle
+        .set_service_status(ServiceStatus {
+            service_type: ServiceType::OWN_PROCESS,
+            current_state: ServiceState::Running,
+            controls_accepted: ServiceControlAccept::STOP,
+            exit_code: ServiceExitCode::Win32(0),
+            checkpoint: 0,
+            wait_hint: Duration::default(),
+            process_id: None,
+        })
+        .map_err(|error| anyhow::anyhow!("设置服务状态失败: {error}"))?;
+
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    let result = runtime.block_on(crate::app::run_with_shutdown(
+        config_path,
+        Some(shutdown_rx),
+    ));
+
+    let _ = status_handle.set_service_status(ServiceStatus {
+        service_type: ServiceType::OWN_PROCESS,
+        current_state: ServiceState::Stopped,
+        controls_accepted: ServiceControlAccept::empty(),
+        exit_code: ServiceExitCode::Win32(if result.is_ok() { 0 } else { 1 }),
+        checkpoint: 0,
+        wait_hint: Duration::default(),
+        process_id: None,
+    });
+    result
+}

@@ -1,0 +1,15 @@
+/target/
+/logs/
+*.log
+*.pdb
+*.exe
+*.dll
+*.zip
+config.toml
+config.real.toml
+config.local.toml
+probe*.png
+.cargo/config.toml
+.DS_Store
+.idea/
+.vscode/

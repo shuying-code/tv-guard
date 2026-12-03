@@ -1,0 +1,119 @@
+[app]
+name = "客厅电视护眼守卫"
+data_dir = "%LOCALAPPDATA%/tv-guard"
+armed_on_start = true
+log_level = "info"
+
+[camera]
+backend = "msmf"          # msmf | rtsp | mock
+index = 0
+width = 640
+height = 480
+fps = 15
+# RTSP 示例：
+# backend = "rtsp"
+# rtsp_url = "rtsp://user:pass@192.168.1.50:554/stream1"
+ffmpeg_path = "ffmpeg"
+
+[detection]
+model_path = "models/yolov8n.onnx"
+confidence = 0.35
+nms_iou = 0.45
+input_size = 640
+intra_threads = 4
+interval_ms = 100
+min_box_area_ratio = 0.002
+
+[zone]
+# 归一化坐标 [x, y]，顺序顺时针；默认是画面下方中间梯形
+polygon = [[0.14, 0.55], [0.86, 0.55], [0.96, 1.0], [0.04, 1.0]]
+use_foot_point = true
+overlap_threshold = 0.35
+
+[calibration]
+enabled = false
+# 地面矩形四角：近左、近右、远右、远左（归一化画面坐标）
+floor_quad = [[0.18, 0.62], [0.82, 0.62], [0.94, 0.94], [0.06, 0.94]]
+width_m = 2.0
+depth_m = 1.5
+camera_height_m = 1.1
+vertical_fov_deg = 60.0
+adult_reference_height_px = 260.0
+adult_reference_distance_m = 1.5
+
+[policy]
+target_mode = "any_person"   # any_person | child_height | child_ratio
+child_max_height_cm = 135.0
+child_height_ratio = 0.85
+trigger_ms = 1000
+grace_ms = 8000
+repeat_warn_ms = 15000
+clear_ms = 3000
+cooldown_ms = 10000
+parent_hold_ms = 1800000
+
+[voice]
+enabled = true
+engine = "sapi"              # sapi | command | none
+voice_name = "Microsoft Huihui"
+rate = 0
+volume = 0.9
+messages = [
+  "小朋友，离电视远一点，保护眼睛哦。",
+  "请后退，坐到沙发上看电视。",
+  "太近啦，往后退三步再看。"
+]
+
+[[tv.targets]]
+type = "android_adb"
+name = "客厅电视盒子"
+serial = ""
+adb_path = "adb"
+pause_keycode = 127
+play_keycode = 126
+block_mode = "home"          # home | brightness | image | none
+restore_app = true
+# block_mode = "image" 时默认使用 assets/block-screen.png，可改成绝对路径：
+# blocker_image = "assets/block-screen.png"
+
+# 其他适配器示例（取消注释即可使用）：
+#
+# [[tv.targets]]
+# type = "http"
+# name = "Home Assistant"
+# pause_url = "http://homeassistant.local:8123/api/webhook/tv_guard_pause"
+# block_url = "http://homeassistant.local:8123/api/webhook/tv_guard_block"
+# resume_url = "http://homeassistant.local:8123/api/webhook/tv_guard_resume"
+# timeout_ms = 3000
+#
+# [[tv.targets]]
+# type = "command"
+# name = "HDMI-CEC"
+# pause_cmd = 'echo "tx 10 44 46" | cec-client -s -d 1'
+# block_cmd = 'echo "tx 10 44 46" | cec-client -s -d 1'
+# resume_cmd = 'echo "tx 10 44 44" | cec-client -s -d 1'
+# timeout_ms = 4000
+#
+# [[tv.targets]]
+# type = "roku"
+# name = "Roku TV"
+# host = "192.168.1.60"
+# app_id = ""
+#
+# [[tv.targets]]
+# type = "mock"
+# name = "演示适配器"
+
+[web]
+bind = "127.0.0.1"
+port = 47831
+auth_token = ""
+
+[logging]
+dir = "logs"
+level = "info"
+retain_days = 7
+
+[privacy]
+save_snapshots = false
+

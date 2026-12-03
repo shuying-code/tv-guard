@@ -1,0 +1,60 @@
+[app]
+name = "TV Guard 演示"
+data_dir = "%LOCALAPPDATA%/tv-guard-demo"
+armed_on_start = true
+log_level = "info"
+
+[camera]
+backend = "mock"
+index = 0
+width = 640
+height = 480
+fps = 10
+ffmpeg_path = "ffmpeg"
+
+[detection]
+model_path = "models/yolov8n.onnx"
+confidence = 0.35
+nms_iou = 0.45
+input_size = 640
+intra_threads = 2
+interval_ms = 100
+min_box_area_ratio = 0.002
+
+[zone]
+polygon = [[0.14, 0.55], [0.86, 0.55], [0.96, 1.0], [0.04, 1.0]]
+use_foot_point = true
+overlap_threshold = 0.35
+
+[policy]
+target_mode = "any_person"
+child_max_height_cm = 135.0
+child_height_ratio = 0.85
+trigger_ms = 1000
+grace_ms = 2000
+repeat_warn_ms = 3000
+clear_ms = 1000
+cooldown_ms = 2000
+parent_hold_ms = 1800000
+
+[voice]
+enabled = false
+engine = "none"
+messages = ["测试"]
+
+[[tv.targets]]
+type = "mock"
+name = "演示电视"
+
+[web]
+bind = "127.0.0.1"
+port = 47831
+auth_token = ""
+
+[logging]
+dir = "logs"
+level = "info"
+retain_days = 7
+
+[privacy]
+save_snapshots = false
