@@ -7,16 +7,16 @@
 | 能力 | Windows x64 | macOS | Linux x64 | Docker |
 | --- | --- | --- | --- | --- |
 | MSMF 原生 USB 摄像头 | ✅ 已实机验证 | ❌ | ❌ | ❌ |
-| FFmpeg RTSP 摄像头 | ✅ | ✅（需 ffmpeg） | ✅（需 ffmpeg） | ✅（需 ffmpeg） |
-| Mock 摄像头 | ✅ | ✅ | ✅ | ✅ |
-| YOLOv8n 全人体检测 | ✅ | ✅ | ✅ | ✅ |
-| 近区多边形 / 状态机 | ✅ | ✅ | ✅ | ✅ |
+| FFmpeg RTSP 摄像头 | 代码路径已实现（未接真实流） | 代码路径已实现（未接真实流） | 代码路径已实现（未接真实流） | 代码路径已实现（未实机运行） |
+| Mock 摄像头 | ✅ | ✅ | ✅ | 镜像内已编译（未实机运行） |
+| YOLOv8n 全人体检测 | ✅ | ✅ | ✅ | 镜像内已编译（未实机运行） |
+| 近区多边形 / 状态机 | ✅ | ✅ | ✅ | 镜像内已编译（未实机运行） |
 | Windows SAPI 语音 | ✅ | ❌ | ❌ | ❌ |
-| Android ADB / Roku / HTTP / Command | ✅ | ✅ | ✅ | ✅（需网络可达） |
+| Android ADB / Roku / HTTP / Command | 代码路径已实现（未接真机） | 代码路径已实现（未接真机） | 代码路径已实现（未接真机） | 代码路径已实现（未实机运行） |
 | 登录隐藏启动 | ✅ | ❌ | ❌ | ❌ |
 | Windows 服务 | ✅ | ❌ | ❌ | ❌ |
 | 单实例保护 | ✅ 命名互斥锁 | ⚠️ 当前为占位实现 | ⚠️ 当前为占位实现 | ⚠️ 由容器编排保证 |
-| Web 控制台 | ✅ | ✅ | ✅ | ✅ |
+| Web 控制台 | ✅ 实机验证 | CI 构建（未实机） | CI 构建（未实机） | CI 构建（未实机运行） |
 
 ## Windows x64
 
@@ -28,7 +28,7 @@
 
 ## macOS
 
-- 支持 RTSP / Mock 采集与完整检测、状态机、Web 控制台、ADB/HTTP/Command 电视控制。
+- Mock 采集与检测/状态机/Web 控制台已通过 CI；RTSP、ADB/HTTP/Command 仅代码路径已实现，尚未在本机接真实流/真机验证。
 - 需要 `ffmpeg` 用于 RTSP；Rust 1.92+。
 - **不支持**：MSMF 原生 USB（本版本未实现 AVFoundation 后端）、SAPI 语音、Windows 服务、登录隐藏启动。
 - 语音请设置 `[voice].enabled = false`，使用外部音响/智能家居联动。
@@ -37,7 +37,7 @@
 
 ## Linux x64
 
-- 支持 RTSP / Mock 采集与完整检测、状态机、Web 控制台、ADB/HTTP/Command 电视控制。
+- Mock 采集与检测/状态机/Web 控制台已通过 CI；RTSP、ADB/HTTP/Command 仅代码路径已实现，尚未在本机接真实流/真机验证。
 - 需要 `ffmpeg`；Rust 1.92+；运行库为 glibc（与构建镜像兼容）。
 - **不支持**：MSMF 原生 USB（本版本未实现 V4L2 后端）、SAPI 语音、Windows 服务、登录隐藏启动。
 - 语音请设置 `[voice].enabled = false`，使用外部音响/智能家居联动。
@@ -46,7 +46,7 @@
 
 ## Docker（无头 RTSP/Mock）
 
-- 仅用于无头场景：RTSP / Mock 摄像头、Web 控制台与网络电视控制。
+- Docker 镜像由 CI 构建（当前未实际运行容器）；仅面向无头 RTSP / Mock 场景。
 - **无音频设备**：容器内不能播放 SAPI/语音，配置必须 `[voice].enabled = false`。
 - **无 USB 摄像头**：不能使用 MSMF；需要 USB 请直接在 Windows 主机运行。
 - **无 Windows 服务**：由容器编排（Docker Compose / Kubernetes）负责重启与开机启动。

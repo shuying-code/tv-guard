@@ -80,7 +80,7 @@ YOLOv8n ONNX 全人体检测 → IoU 轨迹平滑
 | **Windows x64** | ✅ 实机验证 | MSMF USB / RTSP / Mock | SAPI 中文 | 登录启动 / Windows 服务 | 推荐家用平台，Release 含 `tv-guard.exe` + `DirectML.dll` + 模型 |
 | **macOS**（Intel / Apple Silicon） | ✅ CI 构建 | RTSP / Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg` |
 | **Linux x64** | ✅ CI 构建 | RTSP / Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg`；可使用 systemd 自行托管 |
-| **Docker**（可选） | ✅ 无头场景 | RTSP / Mock | 无音频 | 容器编排 | 仅用于无头 RTSP/Mock；**无 USB、无音频、无 Windows 服务** |
+| **Docker**（可选） | CI 构建（未实机运行） | RTSP / Mock | 无音频 | 容器编排 | 仅用于无头 RTSP/Mock；**无 USB、无音频、无 Windows 服务** |
 
 > 本版本不新增 Linux V4L2 / macOS AVFoundation 原生 USB 后端；如后续需要，必须先更新 `docs/DESIGN.md` 并完成实机验证。macOS/Linux 的 CI 产物用于 RTSP/Mock 部署与协议联调，不等同于 Windows 家用 USB 完整体验。
 
@@ -292,7 +292,7 @@ macOS/Linux 上 `%LOCALAPPDATA%` 不会自动展开，请在 `[app].data_dir` �
 - **Windows 实机验证**：20 个单元测试全部通过；真实 USB/MSMF 摄像头下完成“近区触发 → 语音提醒 → 暂停/遮挡 → 离开恢复”全链路。
 - **Mock 全链路**：`monitoring → warning → enforcing → cooldown → monitoring` 自动闭环。
 - **Windows 后台能力**：登录隐藏启动、单实例互斥、控制失败 10 秒重试已实测。
-- **CI 构建矩阵**：GitHub Actions 在 Windows / macOS / Ubuntu 执行格式检查、测试与 release 构建；macOS/Linux 仅代表 RTSP/Mock 可构建运行。
+- **CI 构建矩阵**：GitHub Actions 在 Windows / macOS / Ubuntu 执行格式检查、测试与 release 构建；macOS/Linux 仅代表 RTSP/Mock 可构建，未做真实 RTSP 联调。
 - **未实机验证**：Android TV 盒子 ADB、Roku、Home Assistant/HTTP、HDMI-CEC 命令模板、RTSP 摄像头需要按实际设备现场联调。
 
 ## 常见问题（FAQ）

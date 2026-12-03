@@ -28,7 +28,7 @@ fps = 15
 
 用 `tv-guard.exe probe-camera` 找到摄像头序号。
 
-### RTSP
+### RTSP（代码路径已实现，未接真实流）
 
 ```toml
 [camera]
