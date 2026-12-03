@@ -103,7 +103,7 @@ monitoring -> warning -> enforcing -> cooldown -> monitoring
 - Android TV 盒子真机 ADB：本机没有连接 Android TV 设备。ADB 适配器代码路径、媒体键、Home/亮度/图片遮挡与前台应用恢复逻辑已实现，建议现场用 `adb connect` + `adb shell input keyevent 127` 验证 ROM 的暂停键；部分盒子需将 `pause_keycode` 改为 `85`。
 - Roku、Home Assistant/HTTP Webhook、HDMI-CEC 命令模板：代码路径已实现，需按实际设备地址配置后验证。
 - RTSP 摄像头：需要用户提供 RTSP URL，并确认 `ffmpeg` 在 PATH 中。
-- macOS/Linux 原生 USB、SAPI 替代 TTS、Windows 服务：本版本不提供，CI 仅验证 RTSP/Mock 编译与运行。
+- macOS/Linux 原生 USB、SAPI 替代 TTS 本版本不提供；Windows 服务已实现但未做独立实机验收（本次仅验证登录隐藏启动与单实例）；macOS/Linux CI 仅验证 RTSP/Mock 编译与运行。
 - 摄像头拔线重连退避、ONNX 会话故障重建：代码已实现指数退避/重建路径，但本次未做硬件拔线与故障注入测试。
 
 ## 5. 已知限制

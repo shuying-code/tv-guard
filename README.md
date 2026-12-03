@@ -36,7 +36,7 @@
 - **遮挡模式**：Android 盒子支持回主页、亮度置零、图片遮罩；HTTP/命令适配器可对接遮罩 APK、智能家居场景。
 - **中文语音提醒**：Windows SAPI 预生成 WAV 缓存，异步播放，不阻塞检测。
 - **本地 Web 控制台**：实时 MJPEG 预览、近区编辑、状态卡、事件流、测试语音/暂停/遮挡/恢复。
-- **后台运行**：Windows 登录隐藏启动（计划任务 + 启动文件夹回退）或 Windows 服务；单实例互斥避免双开。
+- **后台运行**：Windows 登录隐藏启动（计划任务 + 启动文件夹回退，已实测）或 Windows 服务（已实现，未独立实机验收）；单实例互斥避免双开。
 - **故障恢复**：执行强制动作前落盘 `runtime-state.json`，异常退出后重启自动恢复电视。
 - **隐私保护**：默认不录像、不落盘、不上传、不存人脸；控制台默认仅回环访问。
 
@@ -69,7 +69,7 @@ YOLOv8n ONNX 全人体检测 → IoU 轨迹平滑
 
 ![遮挡画面示例](assets/block-screen.png)
 
-- Android 盒子：`block_mode = "image"` 调用图片查看器显示 `assets/block-screen.png`；失败自动回退主页；
+- Android 盒子：`block_mode = "image"` 调用图片查看器显示 `assets/block-screen.png`；依赖 ROM 对 `file://` URI 的访问支持，失败自动回退 Home；
 - Android 盒子：`block_mode = "home"` / `"brightness"` 回主页或黑屏；
 - HTTP / 命令适配器：可调用已安装的遮罩 APK、智能家居场景或 HDMI-CEC 切换输入。
 
@@ -77,9 +77,9 @@ YOLOv8n ONNX 全人体检测 → IoU 轨迹平滑
 
 | 平台 | 状态 | 摄像头 | 语音 | 后台运行 | 说明 |
 |---|---|---|---|---|---|
-| **Windows x64** | ✅ 实机验证 | MSMF USB / RTSP / Mock | SAPI 中文 | 登录启动 / Windows 服务 | 推荐家用平台，Release 含 `tv-guard.exe` + `DirectML.dll` + 模型 |
-| **macOS**（Intel / Apple Silicon） | ✅ CI 构建 | RTSP / Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg` |
-| **Linux x64** | ✅ CI 构建 | RTSP / Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg`；可使用 systemd 自行托管 |
+| **Windows x64** | ✅ 实机验证（登录启动）；Windows 服务未独立验收 | MSMF USB（实机）/ RTSP（代码路径）/ Mock | SAPI 中文 | 登录启动（已实测）/ Windows 服务（已实现，未独立实机验收） | 推荐家用平台，Release 含 `tv-guard.exe` + `DirectML.dll` + 模型 |
+| **macOS**（Intel / Apple Silicon） | CI 构建中（待验证） | RTSP（代码路径）/ Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg` |
+| **Linux x64** | ✅ CI 构建 | RTSP（代码路径）/ Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg`；可使用 systemd 自行托管 |
 | **Docker**（可选） | CI 构建（未实机运行） | RTSP / Mock | 无音频 | 容器编排 | 仅用于无头 RTSP/Mock；**无 USB、无音频、无 Windows 服务** |
 
 > 本版本不新增 Linux V4L2 / macOS AVFoundation 原生 USB 后端；如后续需要，必须先更新 `docs/DESIGN.md` 并完成实机验证。macOS/Linux 的 CI 产物用于 RTSP/Mock 部署与协议联调，不等同于 Windows 家用 USB 完整体验。
@@ -202,7 +202,7 @@ docker run --rm -p 47831:47831 \
   ghcr.io/shuying-code/tv-guard:latest
 ```
 
-`config.docker.toml` 中必须填写 RTSP 地址，并把 `web.auth_token` 改成足够长的随机值。容器内**无音频设备、无 USB 摄像头、无 Windows 服务**，仅支持 RTSP/Mock 与 HTTP/命令类电视控制。
+`config.docker.toml` 默认是 Mock 演示；生产环境请改为 RTSP 并填写 `rtsp_url`，同时把 `web.auth_token` 改成足够长的随机值。容器内**无音频设备、无 USB 摄像头、无 Windows 服务**，仅支持 RTSP/Mock 与 HTTP/命令类电视控制。
 
 ## Android TV / 电视盒子（ADB）
 

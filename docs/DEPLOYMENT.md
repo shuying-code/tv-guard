@@ -79,7 +79,7 @@ restore_app = true
 | 恢复后没有继续播放 | `play_keycode = 85` 或 126 |
 | 回主页后无法恢复原应用 | `restore_app = true`，并确保盒子允许 monkey 启动 |
 | 需要真正黑屏 | `block_mode = "brightness"`（保存/恢复亮度） |
-| 需要图片遮罩 | `block_mode = "image"`，需要盒子有图片查看器；失败自动回退首页 |
+| 需要图片遮罩 | `block_mode = "image"`，需要盒子有图片查看器；依赖 ROM 对 `file://` URI 的支持，失败自动回退 Home（未实机验证） |
 
 ### 网络 ADB 掉线
 
@@ -134,7 +134,7 @@ restore_app = true
 sc start TvGuard
 ```
 
-注意：服务会话访问 USB 摄像头可能失败；失败时改用登录启动任务。
+注意：Windows 服务安装/运行尚未独立实机验收；服务会话访问 USB 摄像头也可能失败，失败时改用登录启动任务。
 
 ## 6. 验收清单
 

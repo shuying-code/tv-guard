@@ -13,7 +13,7 @@
 
 | 平台 | 文件 | 运行范围 |
 | --- | --- | --- |
-| Windows x64 | `tv-guard-v0.1.1-win64.zip` | MSMF USB / RTSP / Mock；SAPI；登录启动 / Windows 服务 |
+| Windows x64 | `tv-guard-v0.1.1-win64.zip` | MSMF USB（实机）/ RTSP（代码路径）/ Mock；SAPI；登录启动（已实测）/ Windows 服务（已实现，未独立实机验收） |
 | macOS universal | `tv-guard-v0.1.1-macos-universal.tar.gz` | RTSP / Mock 代码路径；无 MSMF/SAPI/Windows 服务（未实机联调） |
 | Linux x64 | `tv-guard-v0.1.1-linux-x64.tar.gz` | RTSP / Mock 代码路径；无 MSMF/SAPI/Windows 服务（未实机联调） |
 | 全部 | `SHA256SUMS` | 发布包校验和 |

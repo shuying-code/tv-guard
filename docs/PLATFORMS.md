@@ -13,8 +13,8 @@
 | 近区多边形 / 状态机 | ✅ | ✅ | ✅ | 镜像内已编译（未实机运行） |
 | Windows SAPI 语音 | ✅ | ❌ | ❌ | ❌ |
 | Android ADB / Roku / HTTP / Command | 代码路径已实现（未接真机） | 代码路径已实现（未接真机） | 代码路径已实现（未接真机） | 代码路径已实现（未实机运行） |
-| 登录隐藏启动 | ✅ | ❌ | ❌ | ❌ |
-| Windows 服务 | ✅ | ❌ | ❌ | ❌ |
+| 登录隐藏启动 | ✅ 实机验证 | ❌ | ❌ | ❌ |
+| Windows 服务 | 已实现（未独立实机验收） | ❌ | ❌ | ❌ |
 | 单实例保护 | ✅ 命名互斥锁 | ⚠️ 当前为占位实现 | ⚠️ 当前为占位实现 | ⚠️ 由容器编排保证 |
 | Web 控制台 | ✅ 实机验证 | CI 构建（未实机） | CI 构建（未实机） | CI 构建（未实机运行） |
 
@@ -23,7 +23,7 @@
 - 推荐家用平台，Release 提供 `tv-guard.exe`、`DirectML.dll` 与 `yolov8n.onnx`。
 - USB 摄像头使用 Media Foundation（`nokhwa input-msmf`）。
 - 语音使用 PowerShell + `System.Speech` 生成 WAV，`PlaySoundW` 异步播放。
-- 后台运行支持计划任务/启动文件夹与 Windows 服务。
+- 后台运行支持计划任务/启动文件夹与 Windows 服务；其中登录隐藏启动已实测，Windows 服务安装/运行尚未独立实机验收。
 - 已知限制：Windows 服务运行在 Session 0，部分 USB 摄像头无法访问，家用请用 `install-startup`。
 
 ## macOS

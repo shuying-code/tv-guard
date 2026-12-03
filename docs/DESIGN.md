@@ -30,7 +30,7 @@
 
 | 平台 | 采集 | 语音 | 后台/服务 | 状态 |
 | --- | --- | --- | --- | --- |
-| Windows x64 | MSMF USB、FFmpeg RTSP、Mock | SAPI（Windows） | 登录隐藏启动、Windows 服务 | 已实机验证 |
+| Windows x64 | MSMF USB、FFmpeg RTSP、Mock | SAPI（Windows） | 登录隐藏启动、Windows 服务 | 登录隐藏启动已实机验证；Windows 服务已实现、未独立实机验收 |
 | macOS | FFmpeg RTSP、Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | CI 构建；原生 USB 未支持 |
 | Linux x64 | FFmpeg RTSP、Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | CI 构建；原生 USB 未支持 |
 | Docker | RTSP、Mock | 无音频 | 容器编排 | 仅无头场景；无 USB/音频/Windows 服务 |
