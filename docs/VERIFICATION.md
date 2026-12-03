@@ -1,8 +1,8 @@
 # TV Guard 验收与验证报告
 
-验证日期：2026-12-03  
-验证主机：Windows 10.0.26200，AMD Ryzen 7 9850X3D  
-工具链：rustc 1.97.1 / cargo 1.97.1，`x86_64-pc-windows-msvc`
+验证日期：2026-12-03
+验证主机：Windows x64 实机
+工具链：Rust stable，`x86_64-pc-windows-msvc`
 
 ## 1. 结论
 
@@ -18,10 +18,9 @@
 ## 2. 构建与测试
 
 ```powershell
-$C='E:\Codex\2026-11-28\_coord\bin\coord.cmd'
-& $C guard build:tv-guard --task tv-guard --ttl 3600 -- cargo fmt --check
-& $C guard build:tv-guard --task tv-guard --ttl 3600 -- cargo test --no-fail-fast
-& $C guard build:tv-guard --task tv-guard --ttl 3600 -- cargo build --release
+cargo fmt --check
+cargo test --no-fail-fast
+cargo build --release
 ```
 
 结果：

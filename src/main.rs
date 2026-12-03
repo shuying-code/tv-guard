@@ -140,7 +140,7 @@ fn install_startup(config: PathBuf) -> Result<()> {
     let run_command = format!("\"{}\" run --config \"{}\"", exe_text, config_text);
 
     // 通过 wscript 启动一个隐藏窗口的 VBS，避免后台运行时弹出控制台。
-    // VBS 使用 UTF-16 LE + BOM 保存，确保中文路径（如 F:\codex工作区）不被 WSH 按 ANSI 误读。
+    // VBS 使用 UTF-16 LE + BOM 保存，确保中文路径（如 D:\工作区）不被 WSH 按 ANSI 误读。
     let data_dir = parsed.data_dir();
     std::fs::create_dir_all(&data_dir)?;
     let vbs_path = data_dir.join("TvGuard-startup.vbs");
@@ -286,8 +286,8 @@ mod tests {
     #[test]
     fn plain_path_strips_verbatim_prefix() {
         assert_eq!(
-            plain_path(std::path::Path::new(r"\\?\F:\codex工作区\tv-guard")),
-            r"F:\codex工作区\tv-guard"
+            plain_path(std::path::Path::new(r"\\?\C:\work\中文路径\tv-guard")),
+            r"C:\work\中文路径\tv-guard"
         );
         assert_eq!(
             plain_path(std::path::Path::new(r"\\?\UNC\server\share\tv-guard")),
