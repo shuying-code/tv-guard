@@ -31,6 +31,13 @@ jobs:
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
+      - name: Set macOS deployment target
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        run: |
+          echo "MACOSX_DEPLOYMENT_TARGET=13.4" >> "$GITHUB_ENV"
+          echo "RUSTFLAGS=-C link-arg=-mmacosx-version-min=13.4" >> "$GITHUB_ENV"
+
       - name: Check formatting
         run: cargo fmt --all -- --check
 
