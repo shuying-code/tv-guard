@@ -78,7 +78,7 @@ YOLOv8n ONNX 全人体检测 → IoU 轨迹平滑
 | 平台 | 状态 | 摄像头 | 语音 | 后台运行 | 说明 |
 |---|---|---|---|---|---|
 | **Windows x64** | ✅ 实机验证（登录启动）；Windows 服务未独立验收 | MSMF USB（实机）/ RTSP（代码路径）/ Mock | SAPI 中文 | 登录启动（已实测）/ Windows 服务（已实现，未独立实机验收） | 推荐家用平台，Release 含 `tv-guard.exe` + `DirectML.dll` + 模型 |
-| **macOS**（Intel / Apple Silicon） | CI 构建中（待验证） | RTSP（代码路径）/ Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg` |
+| **macOS**（Intel / Apple Silicon） | ✅ CI 构建 | RTSP（代码路径）/ Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg` |
 | **Linux x64** | ✅ CI 构建 | RTSP（代码路径）/ Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg`；可使用 systemd 自行托管 |
 | **Docker**（可选） | CI 构建（未实机运行） | RTSP / Mock | 无音频 | 容器编排 | 仅用于无头 RTSP/Mock；**无 USB、无音频、无 Windows 服务** |
 

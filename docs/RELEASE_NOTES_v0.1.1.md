@@ -8,6 +8,7 @@
 - 新增三平台 CI（Windows / macOS / Ubuntu）与跨平台 Release 打包。
 - 新增 Docker 无头镜像配置（仅 RTSP/Mock）。
 - 版本号升至 `0.1.1`，补充 Cargo 仓库元数据。
+- 修复 macOS 下 ONNX Runtime 静态库的 `clang_rt.osx` 链接问题，三平台 CI 已全部通过。
 
 ## 产物
 
