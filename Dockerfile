@@ -1,5 +1,7 @@
 # ---- build stage ----
-FROM rust:1-bookworm AS build
+# ONNX Runtime 预编译静态库需要较新的 glibc / libstdc++，bookworm 会出现
+# __isoc23_strtoll 与 std::__cxx11 符号缺失；使用 trixie 构建与运行。
+FROM rust:1-trixie AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential pkg-config ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -8,7 +10,7 @@ COPY . .
 RUN cargo build --release
 
 # ---- runtime stage ----
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates ffmpeg libstdc++6 libgomp1 \
     && rm -rf /var/lib/apt/lists/*
