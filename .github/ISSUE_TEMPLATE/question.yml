@@ -1,0 +1,47 @@
+name: ❓ 使用咨询 / 反馈
+description: 使用方法疑问、配置问题或一般性使用反馈
+title: "[Question] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        使用/配置类疑问，请先查看 [README](https://github.com/shuying-code/tv-guard/blob/main/README.md)、[部署手册](https://github.com/shuying-code/tv-guard/blob/main/docs/DEPLOYMENT.md) 与 [平台支持边界](https://github.com/shuying-code/tv-guard/blob/main/docs/PLATFORMS.md)。
+
+  - type: textarea
+    id: question
+    attributes:
+      label: 你的问题 / 反馈
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / commit
+      placeholder: "v0.1.1 (commit a1b2c3d)"
+
+  - type: input
+    id: os
+    attributes:
+      label: 操作系统与架构
+      placeholder: "Windows 11 x64 / macOS 14 arm64 / Ubuntu 22.04 x64"
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: 已尝试过的操作
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 脱敏日志 / 配置 / 相关链接
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认事项
+      options:
+        - label: 我已搜索现有 issue 与文档，未找到答案
+          required: true

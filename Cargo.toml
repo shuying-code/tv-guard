@@ -1,9 +1,15 @@
 [package]
 name = "tv-guard"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
+rust-version = "1.92"
 description = "儿童看电视距离守护系统：摄像头检测 + 语音提醒 + 电视控制"
 license = "MIT"
+repository = "https://github.com/shuying-code/tv-guard"
+homepage = "https://github.com/shuying-code/tv-guard#readme"
+readme = "README.md"
+keywords = ["child-safety", "computer-vision", "onnx", "yolov8", "smart-home"]
+categories = ["computer-vision", "multimedia", "home-automation"]
 
 [dependencies]
 anyhow = "1"

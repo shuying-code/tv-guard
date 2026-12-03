@@ -42,6 +42,10 @@ MJPEG 视频流，带近区和检测框叠加。
 
 返回最近事件 JSON 数组。
 
+## GET /api/config
+
+返回脱敏后的运行配置（`web.auth_token` 会被清空）。
+
 ## POST /api/arm
 
 布防。

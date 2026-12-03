@@ -1,0 +1,97 @@
+name: 🐞 Bug / 问题反馈
+description: 报告可复现的 Bug 或异常（请尽量填写完整）
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请提供**可复现步骤、版本与脱敏日志**，并先阅读 [使用反馈指南](https://github.com/shuying-code/tv-guard/blob/main/docs/FEEDBACK.md)。
+        > 请勿粘贴 RTSP 密码、ADB 地址、Web token 或含人脸的截图。
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / commit
+      placeholder: "v0.1.1 (commit a1b2c3d)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - Windows 10/11 x64
+        - macOS (Intel / Apple Silicon)
+        - Linux x64
+        - Docker
+    validations:
+      required: true
+
+  - type: dropdown
+    id: camera
+    attributes:
+      label: 摄像头后端
+      options:
+        - msmf（Windows USB）
+        - rtsp（FFmpeg）
+        - mock（模拟）
+    validations:
+      required: true
+
+  - type: dropdown
+    id: tv
+    attributes:
+      label: 电视适配器
+      options:
+        - android_adb
+        - roku
+        - http
+        - command
+        - mock
+        - 未配置 / 不涉及
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 启动 ...
+        2. 打开控制台并 ...
+        3. 出现 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 / 报错
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志 / 配置片段
+      description: 仅贴相关片段，删除密码、token、IP、人脸画面
+      render: text
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认事项
+      options:
+        - label: 我已搜索现有 issue，且已阅读使用反馈指南
+          required: true
+        - label: 我已删除日志/配置中的敏感信息
+          required: true

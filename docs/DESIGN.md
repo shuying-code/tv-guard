@@ -24,7 +24,23 @@
 - 不采集/上传云端；默认不录制视频、不保存截图。
 - 不执行任何物理驱离动作，只做声音提示和电视控制。
 
-### 1.3 为什么不能只依赖人脸
+### 1.3 平台与能力边界（本版本）
+
+本版本坚持“Windows 原生 USB + RTSP/Mock 可移植”的基线，不为多平台打包临时增加未经验证的硬件后端：
+
+| 平台 | 采集 | 语音 | 后台/服务 | 状态 |
+| --- | --- | --- | --- | --- |
+| Windows x64 | MSMF USB、FFmpeg RTSP、Mock | SAPI（Windows） | 登录隐藏启动、Windows 服务 | 已实机验证 |
+| macOS | FFmpeg RTSP、Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | CI 构建；原生 USB 未支持 |
+| Linux x64 | FFmpeg RTSP、Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | CI 构建；原生 USB 未支持 |
+| Docker | RTSP、Mock | 无音频 | 容器编排 | 仅无头场景；无 USB/音频/Windows 服务 |
+
+- **不包含** Linux V4L2、macOS AVFoundation 原生 USB 摄像头后端；如后续要扩展，必须先更新本设计文档、明确实机验证条件并获得确认。
+- **不包含** 跨平台 SAPI 替代 TTS；macOS/Linux 请设置 `[voice].enabled = false`，通过外部音响/智能家居完成提醒。
+- 非 Windows 平台的单实例保护、登录启动与 Windows 服务能力不在本版本范围内；macOS/Linux 可用 systemd/launchd 等系统工具自行托管。
+- macOS/Linux 发布包仅代表“可构建 + RTSP/Mock 可运行”，不得在 README 中宣称已支持原生 USB 或已实机验证。
+
+### 1.4 为什么不能只依赖人脸
 
 儿童可能背对、侧对摄像头，低头或坐在沙发前的地板上，仅人脸检测会大量漏检。因此主检测链路必须是**全人体检测**；人脸/人脸尺寸只能作为辅助信号，不进入主判定链。
 
@@ -264,7 +280,7 @@ timeout_ms = 4000
 
 - 默认引擎：Windows SAPI（`System.Speech`，中文语音 `Microsoft Huihui`）。
 - 启动时预生成 WAV 缓存到 `%LOCALAPPDATA%\tv-guard\voice\`，避免每次实时合成延迟。
-- 播放：`rodio` 独立音频线程，先播提示音后播人声；不阻塞检测。
+- 播放：独立语音线程生成 WAV，Windows 使用 `PlaySoundW` 异步播放；不阻塞检测。
 - 文案可配置、随机轮换，避免孩子“听麻木”：
 
 ```toml
@@ -282,7 +298,7 @@ messages = [
 ```
 
 - 播放策略：首次进入 Warning 播一次；Enforcing 阶段每 `repeat_warn_ms` 重播；离开后停止。
-- 非 Windows：可配置 `engine = "command"` 调用 `espeak-ng` 等。
+- 非 Windows：本版本没有可用的 TTS 引擎；请设置 `[voice].enabled = false`，使用外部音响/智能家居联动。`engine` 当前仅支持 `sapi`，其他值会在运行时明确报错。
 
 ## 8. 状态机与冷却
 
@@ -348,8 +364,8 @@ Cooldown ──cooldown_expired──▶ Monitoring
 - `[voice]`：TTS/语音参数；
 - `[tv]`：多目标适配器数组；
 - `[web]`：监听地址/端口/token；
-- `[logging]`：日志文件、保留天数；
-- `[privacy]`：是否保存截图（默认 false）、截图保留策略。
+- `[logging]`：日志文件、级别；`retain_days` 为预留字段，当前版本未读取执行；
+- `[privacy]`：`save_snapshots` 为预留字段，当前版本未实现截图保存（默认 false）。
 
 配置由 `serde` 严格校验；未知字段报错并给出行号。Web 控制台支持“校验/重载”，不合法配置不生效。
 
@@ -371,7 +387,7 @@ Cooldown ──cooldown_expired──▶ Monitoring
 | --- | --- | --- |
 | GET | `/api/status` | 状态 JSON |
 | GET | `/api/stream.mjpg` | 叠加后的 MJPEG |
-| GET/POST | `/api/config` | 读取/更新少量运行参数 |
+| GET | `/api/config` | 读取脱敏后的运行配置 |
 | POST | `/api/arm` `/api/disarm` | 布防/撤防 |
 | POST | `/api/test/voice` `/api/test/pause` `/api/test/resume` | 自检 |
 | GET | `/api/events` | 最近事件 |
@@ -431,16 +447,25 @@ Cooldown ──cooldown_expired──▶ Monitoring
 tv-guard/
   Cargo.toml
   config.example.toml
+  config.docker.toml
   README.md
   docs/DESIGN.md
   docs/DEPLOYMENT.md
   docs/API.md
+  docs/PLATFORMS.md
+  docs/VERIFICATION.md
+  docs/FEEDBACK.md
   models/yolov8n.onnx
   models/MODEL_LICENSE.md
   assets/block-screen.png
+  assets/screenshot-dashboard.png
   scripts/download-model.ps1
   scripts/install-startup.ps1
   scripts/generate-voice.ps1
+  Dockerfile
+  CHANGELOG.md
+  CONTRIBUTING.md
+  SECURITY.md
   src/
     main.rs
     config.rs

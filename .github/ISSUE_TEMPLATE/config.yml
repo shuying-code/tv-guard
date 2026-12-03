@@ -1,0 +1,14 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📖 README / 使用文档
+    url: https://github.com/shuying-code/tv-guard#readme
+    about: 功能、平台、构建与常见问题（FAQ）
+  - name: 🧭 使用反馈指南（提交前必读）
+    url: https://github.com/shuying-code/tv-guard/blob/main/docs/FEEDBACK.md
+    about: 如何写出可复现、可快速定位的问题报告
+  - name: 🖥 平台支持边界
+    url: https://github.com/shuying-code/tv-guard/blob/main/docs/PLATFORMS.md
+    about: Windows/macOS/Linux/Docker 能力差异与已知限制
+  - name: 📦 已发布版本 / 下载
+    url: https://github.com/shuying-code/tv-guard/releases
+    about: 各平台构建产物与更新说明

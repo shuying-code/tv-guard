@@ -2,14 +2,23 @@ name: CI
 
 on:
   push:
+    branches: [ main, master ]
   pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
 
-permissions:
-  contents: read
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
-  test:
-    runs-on: windows-latest
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,7 +32,19 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Check formatting
-        run: cargo fmt --check
+        run: cargo fmt --all -- --check
 
       - name: Run tests
         run: cargo test --no-fail-fast
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Smoke test CLI
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            ./target/release/tv-guard.exe --help > /dev/null
+          else
+            ./target/release/tv-guard --help > /dev/null
+          fi

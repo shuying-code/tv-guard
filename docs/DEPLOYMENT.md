@@ -170,4 +170,4 @@ sc start TvGuard
 - 强制状态：`runtime-state.json`
 - 运行日志：项目目录 `logs\tv-guard.log.*`
 
-默认不保存摄像头画面。需要取证时才开启 `[privacy].save_snapshots`（当前版本保留该开关，默认关闭）。
+默认不保存摄像头画面。`[privacy].save_snapshots` 为预留字段，当前版本**尚未实现**截图保存，开启也不会落盘。

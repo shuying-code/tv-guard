@@ -1,33 +1,98 @@
 # TV Guard 电视护眼守卫
 
-一个本地运行的儿童看电视距离守护系统。摄像头检测进入电视近区的儿童，先语音提醒，宽限期后仍不离开就暂停/遮挡电视，离开后自动恢复播放。
+**本地优先的儿童电视距离守护系统。** 摄像头检测进入电视近区的人体目标，先语音提醒；宽限期后仍未离开就暂停并遮挡电视，离开后自动恢复播放。
 
-本发布包已包含 release 版 `tv-guard.exe`、`DirectML.dll` 和 YOLOv8n 模型，可直接运行，无需安装 Rust。
+> 无账号、无订阅、无遥测、无云端上传。默认只监听 `127.0.0.1:47831`，视频帧只在内存中处理。
 
-## 功能
+<p>
+  <img alt="CI" src="https://github.com/shuying-code/tv-guard/actions/workflows/ci.yml/badge.svg">
+  <img alt="Build" src="https://github.com/shuying-code/tv-guard/actions/workflows/build.yml/badge.svg">
+  <img alt="Rust" src="https://img.shields.io/badge/rust-1.92%2B-orange">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f6fed">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
+  <a href="https://github.com/shuying-code/tv-guard/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/shuying-code/tv-guard?display_name=tag"></a>
+</p>
 
-- USB / RTSP 摄像头采集，Windows USB 摄像头开箱即用
-- YOLOv8n ONNX 全人体检测（不依赖人脸，背对/侧对也能检测）
-- 多边形近区标定 + 脚点判定，支持身高估算/成人参考比例
-- 分级状态机：监控 → 语音提醒 → 暂停/遮挡 → 冷却 → 恢复
-- 电视控制适配：Android TV/盒子 ADB、Roku、HTTP Webhook、任意命令模板
-- 电视控制失败每 10 秒自动重试，恢复后自动解除
-- 中文 SAPI 语音，自动缓存 WAV，播放不阻塞检测
-- 本地 Web 控制台：实时画面、近区编辑、状态、事件、测试按钮
-- 登录时隐藏启动（计划任务优先，无权限自动回退启动文件夹）、Windows 服务两种后台方式
-- 单实例互斥，避免双开重复控制电视
-- 崩溃恢复：强制状态落盘，重启自动恢复电视
+![TV Guard 本地控制台](assets/screenshot-dashboard.png)
 
-## 快速开始
+---
+
+## 解决什么问题
+
+孩子看电视频繁往前凑，距离过近会加重用眼负担。TV Guard 用一台普通摄像头持续观察电视前方区域：
+
+1. **识别进入近区的人体**（不是只找人脸，背对、侧对镜头也能检测）；
+2. **先语音提醒**：“小朋友，离电视远一点”；
+3. **宽限期后仍不离开**：暂停播放，并可用主页、黑屏/亮度或图片遮住电视；
+4. **离开安全距离并稳定一段时间**：自动恢复播放；
+5. 全程后台运行，本地 Web 控制台可看画面、标定近区、测试电视控制。
+
+## 核心能力
+
+- **YOLOv8n ONNX 全人体检测**：COCO `person` 类，支持背对/侧对/低头场景；人脸不作为主判定链路。
+- **多边形近区 + 脚点判定**：在画面上点选 4–8 个点围出电视前危险区，按人体框底部中心判定站位。
+- **分级状态机**：`监控 → 语音提醒 → 暂停/遮挡 → 冷却 → 恢复`，支持防抖、重复提醒和恢复冷却。
+- **电视/盒子控制**：Android TV/盒子 ADB、Roku ECP、通用 HTTP Webhook、任意命令模板（HDMI-CEC/红外等）。
+- **遮挡模式**：Android 盒子支持回主页、亮度置零、图片遮罩；HTTP/命令适配器可对接遮罩 APK、智能家居场景。
+- **中文语音提醒**：Windows SAPI 预生成 WAV 缓存，异步播放，不阻塞检测。
+- **本地 Web 控制台**：实时 MJPEG 预览、近区编辑、状态卡、事件流、测试语音/暂停/遮挡/恢复。
+- **后台运行**：Windows 登录隐藏启动（计划任务 + 启动文件夹回退）或 Windows 服务；单实例互斥避免双开。
+- **故障恢复**：执行强制动作前落盘 `runtime-state.json`，异常退出后重启自动恢复电视。
+- **隐私保护**：默认不录像、不落盘、不上传、不存人脸；控制台默认仅回环访问。
+
+### 为什么不是“只做人脸检测”
+
+儿童经常背对电视、侧坐、蹲在地上或低头玩玩具，人脸检测会大量漏检。TV Guard 的主链路是 **全人体检测**；只有人体框 + 近区几何关系参与触发。单张 RGB 画面无法可靠判断年龄，默认 `target_mode = "any_person"` 最稳；`child_height` / `child_ratio` 仅作为可选启发式，并明确标注误差与局限。
+
+## 工作流程
+
+```text
+摄像头采集（MSMF USB / FFmpeg RTSP / Mock）
+        │
+        ▼
+YOLOv8n ONNX 全人体检测 → IoU 轨迹平滑
+        │
+        ▼
+近区多边形判断（脚点 / 重叠比例）→ 稳定触发
+        │
+        ▼
+状态机：Monitoring → Warning → Enforcing → Cooldown → Monitoring
+        │              │            │
+        │              │            └─ ADB / Roku / HTTP / Command 恢复
+        │              └─ 中文语音提醒（SAPI）
+        └─ Web 控制台状态 / 事件 / 近区标定
+```
+
+### 暂停与画面遮挡
+
+除了发送暂停键，TV Guard 还可以用一张本地画面遮住电视，避免孩子继续盯着节目：
+
+![遮挡画面示例](assets/block-screen.png)
+
+- Android 盒子：`block_mode = "image"` 调用图片查看器显示 `assets/block-screen.png`；失败自动回退主页；
+- Android 盒子：`block_mode = "home"` / `"brightness"` 回主页或黑屏；
+- HTTP / 命令适配器：可调用已安装的遮罩 APK、智能家居场景或 HDMI-CEC 切换输入。
+
+## 支持的平台
+
+| 平台 | 状态 | 摄像头 | 语音 | 后台运行 | 说明 |
+|---|---|---|---|---|---|
+| **Windows x64** | ✅ 实机验证 | MSMF USB / RTSP / Mock | SAPI 中文 | 登录启动 / Windows 服务 | 推荐家用平台，Release 含 `tv-guard.exe` + `DirectML.dll` + 模型 |
+| **macOS**（Intel / Apple Silicon） | ✅ CI 构建 | RTSP / Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg` |
+| **Linux x64** | ✅ CI 构建 | RTSP / Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg`；可使用 systemd 自行托管 |
+| **Docker**（可选） | ✅ 无头场景 | RTSP / Mock | 无音频 | 容器编排 | 仅用于无头 RTSP/Mock；**无 USB、无音频、无 Windows 服务** |
+
+> 本版本不新增 Linux V4L2 / macOS AVFoundation 原生 USB 后端；如后续需要，必须先更新 `docs/DESIGN.md` 并完成实机验证。macOS/Linux 的 CI 产物用于 RTSP/Mock 部署与协议联调，不等同于 Windows 家用 USB 完整体验。
+
+## 快速开始（Windows）
 
 ### 1. 检查摄像头
 
 ```powershell
-cd <解压后的 tv-guard 目录>
 .\tv-guard.exe probe-camera --grab probe.png
 ```
 
-会列出 USB 摄像头并抓取 `probe.png`。
+会列出 USB 摄像头并抓取一帧到 `probe.png`。
 
 ### 2. 配置
 
@@ -38,25 +103,9 @@ notepad config.toml
 
 至少修改：
 
-- `[camera]`：摄像头序号或 RTSP 地址；
+- `[camera]`：USB 摄像头序号，或 `backend = "rtsp"` + `rtsp_url`；
 - `[[tv.targets]]`：电视盒子类型、ADB 地址或 HTTP Webhook；
 - `[web]`：默认 `127.0.0.1:47831` 通常不用改。
-
-Android 电视盒子示例：
-
-```toml
-[[tv.targets]]
-type = "android_adb"
-name = "客厅盒子"
-serial = "192.168.1.23:5555"
-adb_path = "adb"
-pause_keycode = 127
-play_keycode = 126
-block_mode = "home"
-restore_app = true
-```
-
-先用 `adb connect 192.168.1.23:5555` 确认能连上盒子，并打开开发者调试。
 
 ### 3. 运行
 
@@ -73,16 +122,10 @@ restore_app = true
 
 ### 4. 后台运行
 
-推荐 USB 摄像头使用登录隐藏启动（服务会话可能访问不到 USB 摄像头）：
+USB 摄像头推荐登录隐藏启动（Windows 服务在 Session 0 可能访问不到 USB 摄像头）：
 
 ```powershell
 .\tv-guard.exe install-startup --config config.toml
-```
-
-删除：
-
-```powershell
-.\tv-guard.exe uninstall-startup
 ```
 
 RTSP 网络摄像头可安装为 Windows 服务（管理员）：
@@ -91,59 +134,237 @@ RTSP 网络摄像头可安装为 Windows 服务（管理员）：
 .\tv-guard.exe install-service --config config.toml
 ```
 
+卸载对应项：
+
+```powershell
+.\tv-guard.exe uninstall-startup
+.\tv-guard.exe uninstall-service
+```
+
+## macOS / Linux（RTSP / Mock）
+
+```bash
+# 需要 Rust 1.92+ 与 ffmpeg
+cp config.example.toml config.toml
+# 编辑 config.toml：
+#   [camera] backend = "rtsp"
+#   rtsp_url = "rtsp://user:pass@192.168.1.50:554/stream1"
+#   [voice] enabled = false
+cargo build --release
+./target/release/tv-guard run --config config.toml
+```
+
+也可以把 `backend = "mock"` 做无硬件联调。macOS/Linux 当前没有 SAPI 语音、Windows 服务、登录启动集成与原生 USB 摄像头能力，请用 RTSP 摄像头 + 外部音响/智能家居完成提醒与电视控制。
+
 ## 构建
 
-以下仅适用于源码构建；普通使用无需执行。
+需要 **Rust 1.92+**（`ort` 2.0 rc 的最低要求）。模型已放在 `models/yolov8n.onnx`；缺失时可运行 `scripts/download-model.ps1`（Windows）或从 Hugging Face 镜像下载。
+
+### Windows（MSVC）
 
 ```powershell
 cargo build --release
 ```
 
-产物：
+产物：`target\release\tv-guard.exe`，同目录会自动生成 `DirectML.dll`。发布包需同时携带 `models/`、`config.example.toml`、`assets/`、`docs/`、`scripts/`。
 
-```text
-target\release\tv-guard.exe
+### macOS
+
+```bash
+xcode-select --install
+cargo build --release
 ```
 
-本机开发如需独立构建目录，可设置环境变量 `CARGO_TARGET_DIR`。
+### Linux（Debian/Ubuntu）
 
-模型已经放在 `models/yolov8n.onnx`；如果缺失，运行：
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential pkg-config ffmpeg
+cargo build --release
+```
+
+## 预编译产物 / 跨平台构建
+
+- **Releases**：<https://github.com/shuying-code/tv-guard/releases>
+- **Windows x64**：`tv-guard-v*-win64.zip`（含 exe、DirectML.dll、模型、配置、文档、脚本）
+- **macOS universal**：`tv-guard-v*-macos-universal.tar.gz`（arm64 + x86_64；RTSP/Mock）
+- **Linux x64**：`tv-guard-v*-linux-x64.tar.gz`（RTSP/Mock）
+- **SHA256SUMS**：每个 Release 附带校验和
+- **CI 矩阵**：`.github/workflows/ci.yml` 在 `windows-latest / macos-latest / ubuntu-latest` 运行 `cargo fmt --check`、`cargo test`、`cargo build --release`
+- **发布工作流**：`.github/workflows/build.yml` 由 `v*` tag 触发，三平台打包并附加到 GitHub Release
+
+## Docker（无头 RTSP，可选）
+
+```bash
+docker pull ghcr.io/shuying-code/tv-guard:latest
+docker run --rm -p 47831:47831 \
+  -v "$PWD/config.docker.toml:/data/config.toml:ro" \
+  ghcr.io/shuying-code/tv-guard:latest
+```
+
+`config.docker.toml` 中必须填写 RTSP 地址，并把 `web.auth_token` 改成足够长的随机值。容器内**无音频设备、无 USB 摄像头、无 Windows 服务**，仅支持 RTSP/Mock 与 HTTP/命令类电视控制。
+
+## Android TV / 电视盒子（ADB）
+
+盒子需开启开发者选项与网络调试，并先确认：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\download-model.ps1
+adb connect 192.168.1.23:5555
+adb devices
 ```
 
-## 命令
+配置示例：
 
-| 命令 | 说明 |
-| --- | --- |
-| `tv-guard.exe probe-camera --grab probe.png` | 枚举并抓取摄像头帧 |
-| `tv-guard.exe run -c config.toml` | 前台运行 |
-| `tv-guard.exe install-startup -c config.toml` | 安装登录隐藏启动（计划任务或启动文件夹） |
-| `tv-guard.exe uninstall-startup` | 删除登录启动项（计划任务与启动文件夹） |
-| `tv-guard.exe install-service -c config.toml` | 安装 Windows 服务（管理员） |
-| `tv-guard.exe uninstall-service` | 卸载 Windows 服务 |
+```toml
+[[tv.targets]]
+type = "android_adb"
+name = "客厅盒子"
+serial = "192.168.1.23:5555"
+adb_path = "adb"
+pause_keycode = 127          # KEYCODE_MEDIA_PAUSE；无效可改 85（播放/暂停切换）
+play_keycode = 126           # KEYCODE_MEDIA_PLAY
+block_mode = "home"          # home | brightness | image | none
+restore_app = true
+blocker_image = "assets/block-screen.png"
+```
 
-## 目录
+动作映射：
+
+- `pause`：发送暂停键；
+- `block`：记录前台应用 → 回主页 / 亮度置零 / 显示遮罩图；
+- `resume`：恢复亮度 → 重新拉起原应用（可选）→ 发送播放键。
+
+不同厂商 ROM 的媒体键可能不同；如果 `127` 无效，改用 `85` 或 `cmd media_session dispatch pause/play` 命令模板。
+
+## 通用电视控制适配
+
+- **Roku（ECP）**：`/keypress/Play`、`/keypress/Home`、`/launch/<app-id>`；
+- **HTTP Webhook**：Home Assistant、Node-RED、ESP32 红外网关；
+- **命令模板**：HDMI-CEC（`cec-client`）、红外 CLI、厂商脚本；
+- **Mock 适配器**：演示与自动化测试。
+
+多种适配器可同时配置，单个失败不影响其他目标；控制失败每 10 秒自动重试。
+
+## Web 控制台
+
+默认 `http://127.0.0.1:47831`：
+
+- 状态卡：布防状态、摄像头、检测器、FPS、推理耗时、电视适配器健康度；
+- 实时预览：MJPEG + 近区多边形 + 检测框；
+- 近区标定：4–8 点多边形保存到配置文件；
+- 控制与自检：布防/撤防、家长模式、测试语音/暂停/遮挡/恢复；
+- 事件流：最近状态变化与错误。
+
+如改为 `0.0.0.0` 监听，必须设置 `web.auth_token`，否则程序拒绝启动。
+
+## 配置与数据目录
+
+完整样例见 `config.example.toml`。常用段落：
+
+| 段落 | 说明 |
+|---|---|
+| `[app]` | 实例名、数据目录、启动即布防、日志级别 |
+| `[camera]` | `msmf` / `rtsp` / `mock`、设备序号、分辨率、ffmpeg 路径 |
+| `[detection]` | 模型路径、置信度、NMS、线程数、检测间隔 |
+| `[zone]` | 归一化近区多边形、脚点判定、重叠阈值 |
+| `[calibration]` | 地面单应性、相机高度、垂直视场角、成人参考框 |
+| `[policy]` | 目标模式、触发/宽限/清空/冷却时间 |
+| `[voice]` | SAPI 语音参数与提醒文案 |
+| `[tv]` | 多目标电视适配器数组 |
+| `[web]` | 监听地址、端口、访问 Token |
+| `[logging]` | 日志目录、级别；`retain_days` 为预留字段（当前未执行） |
+| `[privacy]` | `save_snapshots` 为预留字段（当前未实现截图保存） |
+
+Windows 默认数据目录：`%LOCALAPPDATA%\tv-guard`（事件 `events.jsonl`、语音缓存 `voice\`、强制状态 `runtime-state.json`）。日志默认写入项目目录 `logs/`。
+
+macOS/Linux 上 `%LOCALAPPDATA%` 不会自动展开，请在 `[app].data_dir` 填写绝对路径（如 `/home/<user>/.local/share/tv-guard`）。
+
+## 隐私与安全
+
+- 视频帧只在内存中处理，默认不录像、不截图、不上传；
+- 事件日志只记录时间、目标数量、区域状态与动作结果，不记录人脸/画面；
+- 不做人脸识别，不存储人脸 embedding，不建立身份档案；
+- 默认只监听回环地址；局域网访问必须配置 `auth_token`；
+- 建议在家庭公共区域安装摄像头，并告知孩子系统在工作。
+
+## 验收与测试
+
+- **Windows 实机验证**：20 个单元测试全部通过；真实 USB/MSMF 摄像头下完成“近区触发 → 语音提醒 → 暂停/遮挡 → 离开恢复”全链路。
+- **Mock 全链路**：`monitoring → warning → enforcing → cooldown → monitoring` 自动闭环。
+- **Windows 后台能力**：登录隐藏启动、单实例互斥、控制失败 10 秒重试已实测。
+- **CI 构建矩阵**：GitHub Actions 在 Windows / macOS / Ubuntu 执行格式检查、测试与 release 构建；macOS/Linux 仅代表 RTSP/Mock 可构建运行。
+- **未实机验证**：Android TV 盒子 ADB、Roku、Home Assistant/HTTP、HDMI-CEC 命令模板、RTSP 摄像头需要按实际设备现场联调。
+
+## 常见问题（FAQ）
+
+**Q：能判断“这是不是儿童”吗？**
+
+不能可靠判断年龄。单张 RGB 图无法得出身份/年龄结论。默认 `any_person` 最稳；`child_height` / `child_ratio` 是启发式，需标定且对坐姿/蹲姿不敏感度有限。
+
+**Q：为什么不用人脸识别？**
+
+孩子背对、侧对、低头或坐在地上时人脸不可见，会漏检；全人体检测更可靠，也避免采集人脸特征。
+
+**Q：Windows 服务模式为什么看不到 USB 摄像头？**
+
+Windows 服务运行在 Session 0，部分 USB 摄像头无法跨会话访问；家用 USB 摄像头请用 `install-startup`，RTSP 摄像头再用服务模式。
+
+**Q：macOS/Linux 能直接用 USB 摄像头吗？**
+
+本版本不能。macOS/Linux 产物面向 RTSP/Mock，不含 MSMF/SAPI/Windows 服务；原生 V4L2/AVFoundation 后端不在本版本范围内，需要另行设计与实机验证。
+
+**Q：Android 盒子暂停键无效怎么办？**
+
+尝试 `pause_keycode = 85`，或改用 `cmd media_session dispatch pause/play` 的命令模板；不同 ROM 的键值支持不同。
+
+**Q：模型可以商用吗？**
+
+代码 MIT；`models/yolov8n.onnx` 来自 Ultralytics YOLOv8n，采用 AGPL-3.0。商业分发前请确认模型许可或替换为许可兼容模型。
+
+## 问题反馈
+
+欢迎通过 GitHub Issues 反馈：<https://github.com/shuying-code/tv-guard/issues/new/choose>。提交前请阅读 [使用反馈指南](docs/FEEDBACK.md)，尽量附上版本、系统、摄像头后端、配置片段与日志。
+
+## 项目结构
 
 ```text
 tv-guard/
-  docs/DESIGN.md          完整设计方案（架构、判定、标定、适配、隐私、恢复）
-  docs/DEPLOYMENT.md      部署与调试手册
-  docs/API.md             Web API
-  config.example.toml     配置样例
-  models/yolov8n.onnx     YOLOv8n 模型
-  scripts/                模型下载、语音、ADB、启动脚本
-  src/                    Rust 源码
+├─ src/
+│  ├─ main.rs            CLI 入口、摄像头探测、启动项/服务安装
+│  ├─ app.rs             采集 → 检测 → 轨迹 → 状态机主流程
+│  ├─ camera.rs          MSMF / RTSP / Mock 摄像头源
+│  ├─ detector.rs        YOLOv8n ONNX 推理与 NMS
+│  ├─ geometry.rs        近区多边形、脚点、单应性、身高估算
+│  ├─ tracker.rs         IoU 轨迹跟踪
+│  ├─ policy.rs          状态机与冷却
+│  ├─ tv.rs              ADB / Roku / HTTP / Command / Mock 适配器
+│  ├─ audio.rs           SAPI 语音缓存与异步播放
+│  ├─ web.rs             Axum Web 控制台与 API
+│  ├─ service.rs         Windows 服务
+│  └─ state.rs / event.rs / overlay.rs
+├─ models/yolov8n.onnx   YOLOv8n 模型（AGPL-3.0）
+├─ assets/               控制台截图、遮挡画面、dashboard.html
+├─ docs/                 DESIGN / DEPLOYMENT / API / PLATFORMS / FEEDBACK / 发布说明
+├─ scripts/              模型下载、语音、ADB、启动脚本
+├─ config.example.toml   配置样例
+├─ .github/workflows/    CI / 跨平台构建 / Docker
+├─ Dockerfile            无头 RTSP 镜像
+└─ CHANGELOG.md / CONTRIBUTING.md / SECURITY.md
 ```
 
-## 重要限制
+## 文档
 
-- 单张 RGB 画面无法可靠判断年龄。默认 `target_mode = "any_person"` 最稳；`child_height` 需要完成地面标定，坐姿/蹲姿会低估身高。
-- Windows 服务运行在 Session 0，部分 USB 摄像头不可访问；家用 USB 摄像头优先用登录启动任务。
-- 不同 Android TV ROM 的媒体键不同；127 无效时改 `pause_keycode = 85`。
-- 默认不录像、不上传、不存人脸；详见 `docs/DESIGN.md` 的隐私章节。
+| 文件 | 内容 |
+|---|---|
+| `docs/DESIGN.md` | 总体架构、检测/距离判定、近区标定、电视适配、状态机、隐私与故障恢复 |
+| `docs/DEPLOYMENT.md` | 摄像头摆放、ADB、近区标定、后台运行与验收清单 |
+| `docs/API.md` | Web API 接口 |
+| `docs/PLATFORMS.md` | Windows/macOS/Linux/Docker 支持边界与已知限制 |
+| `docs/VERIFICATION.md` | Windows 实机验收、测试结果与未验证边界 |
+| `docs/FEEDBACK.md` | 使用反馈指南 |
+| `docs/RELEASE_NOTES_v0.1.1.md` | v0.1.1 发布说明 |
+| `CHANGELOG.md` | 版本更新记录 |
 
 ## 许可证
 
-代码 MIT。`models/yolov8n.onnx` 为 Ultralytics YOLOv8n，AGPL-3.0；商业分发前请确认模型许可证或替换模型。
+代码：[MIT](LICENSE)。模型：`models/yolov8n.onnx` 为 Ultralytics YOLOv8n，AGPL-3.0，详见 `models/MODEL_LICENSE.md`。

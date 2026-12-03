@@ -1,0 +1,64 @@
+[app]
+name = "TV Guard Docker"
+data_dir = "/data/state"
+armed_on_start = true
+log_level = "info"
+
+[camera]
+# 演示默认使用 mock；生产环境改为 rtsp 并填写 rtsp_url。
+backend = "mock"
+index = 0
+width = 640
+height = 480
+fps = 10
+rtsp_url = ""
+ffmpeg_path = "ffmpeg"
+
+[detection]
+model_path = "models/yolov8n.onnx"
+confidence = 0.35
+nms_iou = 0.45
+input_size = 640
+intra_threads = 2
+interval_ms = 100
+min_box_area_ratio = 0.002
+
+[zone]
+polygon = [[0.14, 0.55], [0.86, 0.55], [0.96, 1.0], [0.04, 1.0]]
+use_foot_point = true
+overlap_threshold = 0.35
+
+[policy]
+target_mode = "any_person"
+child_max_height_cm = 135.0
+child_height_ratio = 0.85
+trigger_ms = 1000
+grace_ms = 8000
+repeat_warn_ms = 15000
+clear_ms = 3000
+cooldown_ms = 10000
+parent_hold_ms = 1800000
+
+[voice]
+# 容器无音频设备，且 SAPI 仅 Windows；必须关闭语音。
+enabled = false
+engine = "none"
+messages = ["测试"]
+
+[[tv.targets]]
+type = "mock"
+name = "Docker 演示电视"
+
+[web]
+# 容器需要从宿主机访问；必须使用足够长的随机 token。
+bind = "0.0.0.0"
+port = 47831
+auth_token = "change-me-before-exposing"
+
+[logging]
+dir = "/data/logs"
+level = "info"
+retain_days = 7              # 预留字段：当前版本未读取执行
+
+[privacy]
+save_snapshots = false       # 预留字段：当前版本未实现截图保存

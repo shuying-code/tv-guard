@@ -1,0 +1,143 @@
+name: Build
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要附加产物的 Release tag（例如 v0.1.1）"
+        required: true
+        default: "v0.1.1"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_TAG -replace '^v', ''
+          $dist = "dist/tv-guard-v$version-win64"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          Copy-Item target/release/tv-guard.exe $dist/
+          if (Test-Path target/release/DirectML.dll) {
+            Copy-Item target/release/DirectML.dll $dist/
+          }
+          Copy-Item -Recurse models $dist/models
+          Copy-Item -Recurse docs $dist/docs
+          Copy-Item -Recurse assets $dist/assets
+          Copy-Item -Recurse scripts $dist/scripts
+          Copy-Item config.example.toml $dist/
+          Copy-Item README.md $dist/
+          Copy-Item LICENSE $dist/
+          $zip = "dist/tv-guard-v$version-win64.zip"
+          Compress-Archive -Path $dist -DestinationPath $zip -Force
+          Get-FileHash $zip -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-guard-windows-x64
+          path: dist/tv-guard-v*-win64.zip
+
+  macos:
+    name: macOS universal
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - name: Build universal (arm64 + x86_64)
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+      - name: Package
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          root="dist/tv-guard-v${version}-macos-universal"
+          mkdir -p "$root"
+          lipo -create \
+            target/aarch64-apple-darwin/release/tv-guard \
+            target/x86_64-apple-darwin/release/tv-guard \
+            -output "$root/tv-guard"
+          chmod +x "$root/tv-guard"
+          cp -R models docs assets scripts "$root/"
+          cp config.example.toml README.md LICENSE "$root/"
+          tar -czf "dist/tv-guard-v${version}-macos-universal.tar.gz" -C dist "tv-guard-v${version}-macos-universal"
+          shasum -a 256 "dist/tv-guard-v${version}-macos-universal.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-guard-macos-universal
+          path: dist/tv-guard-v*-macos-universal.tar.gz
+
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config ffmpeg
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release
+      - name: Package
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          root="dist/tv-guard-v${version}-linux-x64"
+          mkdir -p "$root"
+          cp target/release/tv-guard "$root/tv-guard"
+          chmod +x "$root/tv-guard"
+          cp -R models docs assets scripts "$root/"
+          cp config.example.toml README.md LICENSE "$root/"
+          tar -czf "dist/tv-guard-v${version}-linux-x64.tar.gz" -C dist "tv-guard-v${version}-linux-x64"
+          sha256sum "dist/tv-guard-v${version}-linux-x64.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-guard-linux-x64
+          path: dist/tv-guard-v*-linux-x64.tar.gz
+
+  release:
+    name: Attach assets to Release
+    needs: [ windows, macos, linux ]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Generate SHA256SUMS
+        run: |
+          cd release
+          sha256sum *.zip *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create or update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: TV Guard ${{ env.RELEASE_TAG }}
+          generate_release_notes: true
+          files: |
+            release/*.zip
+            release/*.tar.gz
+            release/SHA256SUMS

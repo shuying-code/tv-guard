@@ -1,0 +1,9 @@
+target
+dist
+logs
+.git
+.github
+work
+outputs
+*.zip
+*.pdb

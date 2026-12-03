@@ -1,6 +1,6 @@
 [app]
 name = "客厅电视护眼守卫"
-data_dir = "%LOCALAPPDATA%/tv-guard"
+data_dir = "%LOCALAPPDATA%/tv-guard"  # macOS/Linux 请改为绝对路径
 armed_on_start = true
 log_level = "info"
 
@@ -54,7 +54,7 @@ parent_hold_ms = 1800000
 
 [voice]
 enabled = true
-engine = "sapi"              # sapi | command | none
+engine = "sapi"              # sapi | none（非 Windows 必须 enabled = false）
 voice_name = "Microsoft Huihui"
 rate = 0
 volume = 0.9
@@ -112,8 +112,8 @@ auth_token = ""
 [logging]
 dir = "logs"
 level = "info"
-retain_days = 7
+retain_days = 7              # 预留字段：当前版本未读取执行
 
 [privacy]
-save_snapshots = false
+save_snapshots = false       # 预留字段：当前版本未实现截图保存
 
