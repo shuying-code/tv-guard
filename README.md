@@ -170,8 +170,12 @@ cargo build --release
 
 ### macOS
 
+需要 **macOS 13.4+**（ONNX Runtime 静态库按 13.4 构建）。本机构建前请设置部署目标：
+
 ```bash
 xcode-select --install
+export MACOSX_DEPLOYMENT_TARGET=13.4
+export RUSTFLAGS="-C link-arg=-mmacosx-version-min=13.4"
 cargo build --release
 ```
 

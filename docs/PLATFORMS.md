@@ -29,7 +29,8 @@
 ## macOS
 
 - Mock 采集与检测/状态机/Web 控制台已通过 CI；RTSP、ADB/HTTP/Command 仅代码路径已实现，尚未在本机接真实流/真机验证。
-- 需要 `ffmpeg` 用于 RTSP；Rust 1.92+。
+- 需要 `ffmpeg` 用于 RTSP；Rust 1.92+；最低系统版本 **macOS 13.4+**（ONNX Runtime 静态库按 13.4 构建）。
+- 本机构建前设置 `export MACOSX_DEPLOYMENT_TARGET=13.4`；如链接报部署目标相关错误，再补充 `export RUSTFLAGS='-C link-arg=-mmacosx-version-min=13.4'`。
 - **不支持**：MSMF 原生 USB（本版本未实现 AVFoundation 后端）、SAPI 语音、Windows 服务、登录隐藏启动。
 - 语音请设置 `[voice].enabled = false`，使用外部音响/智能家居联动。
 - 数据目录：默认 `%LOCALAPPDATA%/tv-guard` 不会在 macOS 展开；请在 `[app].data_dir` 填写绝对路径，例如 `/Users/<name>/Library/Application Support/tv-guard`。
