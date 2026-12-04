@@ -31,7 +31,7 @@
 | 平台 | 采集 | 语音 | 后台/服务 | 状态 |
 | --- | --- | --- | --- | --- |
 | Windows x64 | MSMF USB、FFmpeg RTSP、Mock | SAPI（Windows） | 登录隐藏启动、Windows 服务 | 登录隐藏启动已实机验证；Windows 服务已实现、未独立实机验收 |
-| macOS | FFmpeg RTSP、Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | CI 构建；原生 USB 未支持 |
+| macOS（Apple Silicon arm64） | FFmpeg RTSP、Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | CI 构建；原生 USB 未支持 |
 | Linux x64 | FFmpeg RTSP、Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | CI 构建；原生 USB 未支持 |
 | Docker | RTSP、Mock | 无音频 | 容器编排 | 仅无头场景；无 USB/音频/Windows 服务 |
 
@@ -39,6 +39,7 @@
 - **不包含** 跨平台 SAPI 替代 TTS；macOS/Linux 请设置 `[voice].enabled = false`，通过外部音响/智能家居完成提醒。
 - 非 Windows 平台的单实例保护、登录启动与 Windows 服务能力不在本版本范围内；macOS/Linux 可用 systemd/launchd 等系统工具自行托管。
 - macOS/Linux 发布包仅代表“可构建 + RTSP/Mock 可运行”，不得在 README 中宣称已支持原生 USB 或已实机验证。
+- macOS 预编译包仅提供 Apple Silicon arm64；Intel x86_64 未提供，因为当前 `ort` / ONNX Runtime 预编译库仅提供 `aarch64-apple-darwin`。
 
 ### 1.4 为什么不能只依赖人脸
 

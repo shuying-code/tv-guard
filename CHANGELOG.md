@@ -7,7 +7,7 @@
 ### 新增
 
 - 三平台 CI 构建矩阵：Windows / macOS / Ubuntu，执行格式检查、测试与 release 构建。
-- `build.yml` 跨平台 Release 打包：Windows x64 zip、macOS universal tar.gz、Linux x64 tar.gz、`SHA256SUMS`。
+- `build.yml` 跨平台 Release 打包：Windows x64 zip、macOS arm64 tar.gz、Linux x64 tar.gz、`SHA256SUMS`。
 - 可选 Docker / GHCR 无头镜像（仅 RTSP/Mock，无音频、无 USB、无 Windows 服务）。
 - `docs/PLATFORMS.md` 平台支持边界与限制说明。
 - `assets/screenshot-dashboard.png` 控制台截图。

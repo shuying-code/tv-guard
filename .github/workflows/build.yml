@@ -53,7 +53,7 @@ jobs:
           path: dist/tv-guard-v*-win64.zip
 
   macos:
-    name: macOS universal
+    name: macOS arm64
     runs-on: macos-latest
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.4"
@@ -61,32 +61,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
-      - name: Build universal (arm64 + x86_64)
-        run: |
-          cargo build --release --target aarch64-apple-darwin
-          cargo build --release --target x86_64-apple-darwin
+      - name: Build
+        run: cargo build --release
       - name: Package
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
-          root="dist/tv-guard-v${version}-macos-universal"
+          root="dist/tv-guard-v${version}-macos-arm64"
           mkdir -p "$root"
-          lipo -create \
-            target/aarch64-apple-darwin/release/tv-guard \
-            target/x86_64-apple-darwin/release/tv-guard \
-            -output "$root/tv-guard"
+          cp target/release/tv-guard "$root/tv-guard"
           chmod +x "$root/tv-guard"
           cp -R models docs assets scripts "$root/"
           cp config.example.toml README.md LICENSE "$root/"
-          tar -czf "dist/tv-guard-v${version}-macos-universal.tar.gz" -C dist "tv-guard-v${version}-macos-universal"
-          shasum -a 256 "dist/tv-guard-v${version}-macos-universal.tar.gz"
+          tar -czf "dist/tv-guard-v${version}-macos-arm64.tar.gz" -C dist "tv-guard-v${version}-macos-arm64"
+          shasum -a 256 "dist/tv-guard-v${version}-macos-arm64.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
-          name: tv-guard-macos-universal
-          path: dist/tv-guard-v*-macos-universal.tar.gz
+          name: tv-guard-macos-arm64
+          path: dist/tv-guard-v*-macos-arm64.tar.gz
 
   linux:
     name: Linux x64

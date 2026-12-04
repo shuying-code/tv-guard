@@ -78,7 +78,7 @@ YOLOv8n ONNX 全人体检测 → IoU 轨迹平滑
 | 平台 | 状态 | 摄像头 | 语音 | 后台运行 | 说明 |
 |---|---|---|---|---|---|
 | **Windows x64** | ✅ 实机验证（登录启动）；Windows 服务未独立验收 | MSMF USB（实机）/ RTSP（代码路径）/ Mock | SAPI 中文 | 登录启动（已实测）/ Windows 服务（已实现，未独立实机验收） | 推荐家用平台，Release 含 `tv-guard.exe` + `DirectML.dll` + 模型 |
-| **macOS**（Intel / Apple Silicon） | ✅ CI 构建 | RTSP（代码路径）/ Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg` |
+| **macOS（Apple Silicon arm64）** | ✅ CI 构建 | RTSP（代码路径）/ Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg`；Intel x86_64 未提供预编译包（ORT 预编译库仅支持 arm64） |
 | **Linux x64** | ✅ CI 构建 | RTSP（代码路径）/ Mock | 无（SAPI 仅 Windows） | 无 Windows 服务 | **不含 MSMF 原生 USB、SAPI、Windows 服务**；RTSP 需安装 `ffmpeg`；可使用 systemd 自行托管 |
 | **Docker**（可选） | CI 构建（未实机运行） | RTSP / Mock | 无音频 | 容器编排 | 仅用于无头 RTSP/Mock；**无 USB、无音频、无 Windows 服务** |
 
@@ -170,7 +170,7 @@ cargo build --release
 
 ### macOS
 
-需要 **macOS 13.4+**（ONNX Runtime 静态库按 13.4 构建）。本机构建前请设置部署目标：
+需要 **macOS 13.4+（Apple Silicon arm64）**（ONNX Runtime 静态库按 13.4 构建；Intel x86_64 因 ORT 预编译库仅支持 arm64 而不提供）。本机构建前请设置部署目标：
 
 ```bash
 xcode-select --install
@@ -191,7 +191,7 @@ cargo build --release
 
 - **Releases**：<https://github.com/shuying-code/tv-guard/releases>
 - **Windows x64**：`tv-guard-v*-win64.zip`（含 exe、DirectML.dll、模型、配置、文档、脚本）
-- **macOS universal**：`tv-guard-v*-macos-universal.tar.gz`（arm64 + x86_64；RTSP/Mock）
+- **macOS arm64**：`tv-guard-v*-macos-arm64.tar.gz`（Apple Silicon；RTSP/Mock；Intel x86_64 未提供预编译包，因当前 ORT 预编译库仅支持 arm64）
 - **Linux x64**：`tv-guard-v*-linux-x64.tar.gz`（RTSP/Mock）
 - **SHA256SUMS**：每个 Release 附带校验和
 - **CI 矩阵**：`.github/workflows/ci.yml` 在 `windows-latest / macos-latest / ubuntu-latest` 运行 `cargo fmt --check`、`cargo test`、`cargo build --release`

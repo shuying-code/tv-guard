@@ -26,11 +26,12 @@
 - 后台运行支持计划任务/启动文件夹与 Windows 服务；其中登录隐藏启动已实测，Windows 服务安装/运行尚未独立实机验收。
 - 已知限制：Windows 服务运行在 Session 0，部分 USB 摄像头无法访问，家用请用 `install-startup`。
 
-## macOS
+## macOS（Apple Silicon arm64）
 
 - Mock 采集与检测/状态机/Web 控制台已通过 CI；RTSP、ADB/HTTP/Command 仅代码路径已实现，尚未在本机接真实流/真机验证。
 - 需要 `ffmpeg` 用于 RTSP；Rust 1.92+；最低系统版本 **macOS 13.4+**（ONNX Runtime 静态库按 13.4 构建）。
 - 本机构建前设置 `export MACOSX_DEPLOYMENT_TARGET=13.4`；如链接报部署目标相关错误，再补充 `export RUSTFLAGS='-C link-arg=-mmacosx-version-min=13.4'`。
+- 预编译包仅提供 Apple Silicon arm64；Intel x86_64 未提供，因为当前 `ort` / ONNX Runtime 预编译库仅有 `aarch64-apple-darwin`。
 - **不支持**：MSMF 原生 USB（本版本未实现 AVFoundation 后端）、SAPI 语音、Windows 服务、登录隐藏启动。
 - 语音请设置 `[voice].enabled = false`，使用外部音响/智能家居联动。
 - 数据目录：默认 `%LOCALAPPDATA%/tv-guard` 不会在 macOS 展开；请在 `[app].data_dir` 填写绝对路径，例如 `/Users/<name>/Library/Application Support/tv-guard`。
