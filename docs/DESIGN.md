@@ -214,7 +214,8 @@ serial = "192.168.1.23:5555"   # 可选，留空则用唯一设备
 adb_path = "adb"
 pause_keycode = 127            # KEYCODE_MEDIA_PAUSE
 play_keycode = 126             # KEYCODE_MEDIA_PLAY
-block_mode = "home"            # home | brightness | none
+block_mode = "home"            # home | brightness | image | none
+blocker_image = "assets/block-screen.png"  # image 模式使用的遮罩图
 restore_app = true             # 退出时尝试重新拉起暂停前的应用
 ```
 
@@ -224,6 +225,7 @@ restore_app = true             # 退出时尝试重新拉起暂停前的应用
 - `block`：
   - `home`：先记录前台包名（`dumpsys window`），发 `KEYCODE_HOME`，可选把屏幕亮度设为 0；
   - `brightness`：记录当前亮度，`settings put system screen_brightness 0`；
+  - `image`：把 `assets/block-screen.png` 推送到 `/sdcard/Download/tv-guard-block.png`，通过 `file://` URI 调起系统图片查看器；依赖 ROM 对 `file://` URI 的访问支持，启动失败或图片缺失时自动回退 Home；
   - `none`：只暂停。
 - `resume`：恢复亮度 → 用 `monkey -p <package> 1` 重新拉起原应用（如果 `restore_app=true`）→ 发播放键。
 - 适配范围：小米盒子、天猫魔盒、当贝、NVIDIA Shield、Google TV、大部分 Android TV。
@@ -271,7 +273,7 @@ timeout_ms = 4000
 
 ### 6.5 “用画面挡住电视”的落地方式
 
-- Android TV：`block_mode=home` 回到主页，电视内容不可见；需要真正全屏遮罩时，可由 HTTP/command 适配器调用已安装的遮罩 APK 或智能家居场景。
+- Android TV：`block_mode=home` 回到主页；`block_mode=image` 推送 `assets/block-screen.png` 并用系统图片查看器全屏显示（依赖 ROM 对 `file://` URI 的支持，失败回退 Home）；也可由 HTTP/command 适配器调用已安装的遮罩 APK 或智能家居场景。
 - 电视/盒子支持 HDMI-CEC：切到指定 HDMI 输入或发送 Home/Stop。
 - 智能电视（Samsung/LG/Sony）：通过厂商 WebSocket/REST 封装为 `command` 或 `http` 适配器，后续可加原生适配。
 - 项目附带一张 `assets/block-screen.png` 用于外部遮罩方案/说明；TV Guard 本身不依赖它。
