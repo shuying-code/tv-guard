@@ -276,7 +276,7 @@ timeout_ms = 4000
 - Android TV：`block_mode=home` 回到主页；`block_mode=image` 推送 `assets/block-screen.png` 并用系统图片查看器全屏显示（依赖 ROM 对 `file://` URI 的支持，失败回退 Home）；也可由 HTTP/command 适配器调用已安装的遮罩 APK 或智能家居场景。
 - 电视/盒子支持 HDMI-CEC：切到指定 HDMI 输入或发送 Home/Stop。
 - 智能电视（Samsung/LG/Sony）：通过厂商 WebSocket/REST 封装为 `command` 或 `http` 适配器，后续可加原生适配。
-- 项目附带一张 `assets/block-screen.png` 用于外部遮罩方案/说明；TV Guard 本身不依赖它。
+- 项目附带一张 `assets/block-screen.png`：`image` 模式默认使用它；其他遮挡模式不依赖。
 
 ## 7. 语音驱离
 
