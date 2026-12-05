@@ -74,6 +74,7 @@ fn run_service_impl(config_path: PathBuf) -> Result<()> {
         .map_err(|error| anyhow::anyhow!("设置服务状态失败: {error}"))?;
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
         .enable_all()
         .build()?;
     let result = runtime.block_on(crate::app::run_with_shutdown(

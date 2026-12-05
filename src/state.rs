@@ -2,14 +2,14 @@ use crate::audio::VoiceService;
 use crate::camera::Frame;
 use crate::config::Config;
 use crate::event::EventLog;
-use crate::geometry::BBox;
 use crate::tv::{AdapterHealth, TvManager};
-use parking_lot::RwLock;
+use parking_lot::{Condvar, Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
+use tokio::sync::watch;
 
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct TrackView {
@@ -72,13 +72,23 @@ pub struct RuntimeState {
     pub updated_at: String,
 }
 
+pub struct PreviewJob {
+    pub frame: Frame,
+    pub tracks: Vec<TrackView>,
+    pub polygon: Vec<[f32; 2]>,
+    pub active: bool,
+}
+
 pub struct AppState {
-    pub config: RwLock<Config>,
+    pub config: RwLock<Arc<Config>>,
     pub config_path: PathBuf,
     pub started_at: Instant,
     pub snapshot: RwLock<AppSnapshot>,
-    pub latest_jpeg: RwLock<Vec<u8>>,
-    pub latest_frame: RwLock<Option<Frame>>,
+    latest_jpeg: RwLock<Arc<[u8]>>,
+    jpeg_generation: watch::Sender<u64>,
+    preview_slot: Mutex<Option<Arc<PreviewJob>>>,
+    preview_cv: Condvar,
+    preview_clients: AtomicUsize,
     pub events: EventLog,
     pub armed: AtomicBool,
     pub enforcement_ok: AtomicBool,
@@ -110,13 +120,17 @@ impl AppState {
             zone_configured: config.zone.polygon.len() >= 3,
             ..AppSnapshot::default()
         };
+        let (jpeg_generation, _) = watch::channel(0u64);
         Arc::new(Self {
-            config: RwLock::new(config),
+            config: RwLock::new(Arc::new(config)),
             config_path,
             started_at: Instant::now(),
             snapshot: RwLock::new(snapshot),
-            latest_jpeg: RwLock::new(Vec::new()),
-            latest_frame: RwLock::new(None),
+            latest_jpeg: RwLock::new(Arc::from(Vec::<u8>::new())),
+            jpeg_generation,
+            preview_slot: Mutex::new(None),
+            preview_cv: Condvar::new(),
+            preview_clients: AtomicUsize::new(0),
             events,
             armed: AtomicBool::new(armed),
             enforcement_ok: AtomicBool::new(false),
@@ -125,6 +139,10 @@ impl AppState {
             parent_until: RwLock::new(None),
             runtime_state_path: data_dir.join("runtime-state.json"),
         })
+    }
+
+    pub fn config(&self) -> Arc<Config> {
+        self.config.read().clone()
     }
 
     pub fn is_armed(&self) -> bool {
@@ -146,7 +164,8 @@ impl AppState {
             .read()
             .map(|until| Instant::now() < until)
             .unwrap_or(false);
-        snapshot.zone_polygon = self.config.read().zone.polygon.clone();
+        let config = self.config.read();
+        snapshot.zone_polygon = config.zone.polygon.clone();
         snapshot.zone_configured = snapshot.zone_polygon.len() >= 3;
         snapshot
     }
@@ -155,19 +174,46 @@ impl AppState {
         self.snapshot.write().state = state.to_string();
     }
 
-    pub fn set_tracks(&self, tracks: Vec<TrackView>, people: usize, targets_in_zone: usize) {
-        let mut snapshot = self.snapshot.write();
-        snapshot.tracks = tracks;
-        snapshot.people = people;
-        snapshot.targets_in_zone = targets_in_zone;
+    pub fn publish_jpeg(&self, jpeg: Vec<u8>) {
+        *self.latest_jpeg.write() = Arc::from(jpeg);
+        let next = self.jpeg_generation.borrow().wrapping_add(1);
+        self.jpeg_generation.send_replace(next);
     }
 
-    pub fn update_jpeg(&self, jpeg: Vec<u8>) {
-        *self.latest_jpeg.write() = jpeg;
+    pub fn latest_jpeg(&self) -> Arc<[u8]> {
+        self.latest_jpeg.read().clone()
     }
 
-    pub fn update_frame(&self, frame: Frame) {
-        *self.latest_frame.write() = Some(frame);
+    pub fn subscribe_jpeg(&self) -> watch::Receiver<u64> {
+        self.jpeg_generation.subscribe()
+    }
+
+    pub fn push_preview(&self, job: Arc<PreviewJob>) {
+        let mut slot = self.preview_slot.lock();
+        *slot = Some(job);
+        if self.has_preview_clients() {
+            self.preview_cv.notify_one();
+        }
+    }
+
+    pub fn wait_preview_job(&self) -> Arc<PreviewJob> {
+        let mut slot = self.preview_slot.lock();
+        loop {
+            if self.has_preview_clients() {
+                if let Some(job) = slot.take() {
+                    return job;
+                }
+            }
+            self.preview_cv.wait(&mut slot);
+        }
+    }
+
+    pub fn latest_preview_job(&self) -> Option<Arc<PreviewJob>> {
+        self.preview_slot.lock().take()
+    }
+
+    pub fn has_preview_clients(&self) -> bool {
+        self.preview_clients.load(Ordering::Relaxed) > 0
     }
 
     pub fn push_event(&self, level: &str, kind: &str, message: impl Into<String>) {
@@ -208,6 +254,27 @@ impl AppState {
     }
 }
 
+pub struct PreviewSubscription {
+    state: Arc<AppState>,
+}
+
+impl PreviewSubscription {
+    pub fn new(state: Arc<AppState>) -> Self {
+        {
+            let _slot = state.preview_slot.lock();
+            state.preview_clients.fetch_add(1, Ordering::Relaxed);
+        }
+        state.preview_cv.notify_all();
+        Self { state }
+    }
+}
+
+impl Drop for PreviewSubscription {
+    fn drop(&mut self) {
+        self.state.preview_clients.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 pub fn track_view(
     track: &crate::tracker::TrackedBox,
     in_zone: bool,
@@ -222,8 +289,4 @@ pub fn track_view(
         estimated_height_cm,
         distance_m,
     }
-}
-
-pub fn bbox_array(bbox: &BBox) -> [f32; 4] {
-    [bbox.x1, bbox.y1, bbox.x2, bbox.y2]
 }

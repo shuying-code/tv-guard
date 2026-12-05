@@ -1,4 +1,4 @@
-use crate::state::AppState;
+use crate::state::{AppState, PreviewSubscription};
 use axum::{
     Json, Router,
     body::Body,
@@ -95,10 +95,23 @@ async fn stream(State(state): State<Arc<AppState>>, Query(query): Query<StreamQu
         return unauthorized();
     }
     let stream = async_stream::stream! {
-        let mut interval = tokio::time::interval(Duration::from_millis(80));
+        let _subscription = PreviewSubscription::new(state.clone());
+        let mut generation = state.subscribe_jpeg();
+        let first = state.latest_jpeg();
+        if !first.is_empty() {
+            let header = format!(
+                "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
+                first.len()
+            );
+            yield Ok::<Bytes, std::io::Error>(Bytes::from(header));
+            yield Ok(Bytes::copy_from_slice(&first));
+            yield Ok(Bytes::from_static(b"\r\n"));
+        }
         loop {
-            interval.tick().await;
-            let jpeg = state.latest_jpeg.read().clone();
+            if generation.changed().await.is_err() {
+                break;
+            }
+            let jpeg = state.latest_jpeg();
             if jpeg.is_empty() {
                 continue;
             }
@@ -107,8 +120,8 @@ async fn stream(State(state): State<Arc<AppState>>, Query(query): Query<StreamQu
                 jpeg.len()
             );
             yield Ok::<Bytes, std::io::Error>(Bytes::from(header));
-            yield Ok(Bytes::from(jpeg));
-            yield Ok(Bytes::from("\r\n"));
+            yield Ok(Bytes::copy_from_slice(&jpeg));
+            yield Ok(Bytes::from_static(b"\r\n"));
         }
     };
     Response::builder()
@@ -140,17 +153,31 @@ async fn zone(
     {
         return (StatusCode::BAD_REQUEST, "polygon 至少 3 个点且坐标在 0..1").into_response();
     }
-    {
-        let mut config = state.config.write();
-        config.zone.polygon = request.polygon;
-        if let Err(error) = config.save(&state.config_path) {
+    let mut updated = state.config().as_ref().clone();
+    updated.zone.polygon = request.polygon;
+    let to_save = updated.clone();
+    let save_path = state.config_path.clone();
+    let save_result = tokio::task::spawn_blocking(move || to_save.save(&save_path)).await;
+    match save_result {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => {
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 format!("保存配置失败: {error:#}"),
             )
                 .into_response();
         }
+        Err(error) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("保存配置任务失败: {error}"),
+            )
+                .into_response();
+        }
     }
+    let mut config = state.config.write();
+    *config = Arc::new(updated);
+    drop(config);
     state.push_event("info", "config", "近区多边形已更新");
     Json(json!({"ok": true})).into_response()
 }

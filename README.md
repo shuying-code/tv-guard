@@ -73,6 +73,14 @@ YOLOv8n ONNX 全人体检测 → IoU 轨迹平滑
 - Android 盒子：`block_mode = "home"` / `"brightness"` 回主页或黑屏；
 - HTTP / 命令适配器：可调用已安装的遮罩 APK、智能家居场景或 HDMI-CEC 切换输入。
 
+### 性能设计
+
+- **只处理最新帧**：摄像头帧写入单槽最新帧缓存，检测慢时旧帧直接丢弃，不排队、不累积延迟。
+- **推理限频**：`detection.interval_ms` 控制检测频率（默认 100ms，约 10 FPS），避免无意义的高频推理。
+- **Windows GPU 加速**：默认 `execution_provider = "auto"`，启动时实测 DirectML 与 CPU 的推理延迟，优先 GPU；初始化失败或 DirectML 明显过慢时自动回退 CPU。
+- **预览按需编码**：MJPEG 预览由独立线程编码；没有浏览器观看时完全不做叠加与 JPEG 编码。
+- **零整帧拷贝预处理**：复用输入缓冲，直接完成 letterbox + 归一化，减少每帧内存分配。
+
 ## 支持的平台
 
 | 平台 | 状态 | 摄像头 | 语音 | 后台运行 | 说明 |
@@ -293,7 +301,7 @@ macOS/Linux 上 `%LOCALAPPDATA%` 不会自动展开，请在 `[app].data_dir` �
 
 ## 验收与测试
 
-- **Windows 实机验证**：20 个单元测试全部通过；真实 USB/MSMF 摄像头下完成“近区触发 → 语音提醒 → 暂停/遮挡 → 离开恢复”全链路。
+- **Windows 实机验证**：25 个单元测试全部通过（另有 1 个手动性能基准默认忽略）；真实 USB/MSMF 摄像头下完成“近区触发 → 语音提醒 → 暂停/遮挡 → 离开恢复”全链路。
 - **Mock 全链路**：`monitoring → warning → enforcing → cooldown → monitoring` 自动闭环。
 - **Windows 后台能力**：登录隐藏启动、单实例互斥、控制失败 10 秒重试已实测。
 - **CI 构建矩阵**：GitHub Actions 在 Windows / macOS / Ubuntu 执行格式检查、测试与 release 构建；macOS/Linux 仅代表 RTSP/Mock 可构建，未做真实 RTSP 联调。

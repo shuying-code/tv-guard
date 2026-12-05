@@ -4,10 +4,12 @@
 验证主机：Windows x64 实机
 工具链：Rust stable，`x86_64-pc-windows-msvc`
 
+> 注：本报告主体为 2026-12-03 基线记录；2026-12-05 已完成性能优化复验，最新测试数量与关键指标见 2、3.1 节。
+
 ## 1. 结论
 
 - Rust 工程编译成功，release 可执行程序正常运行。
-- 20 个单元测试全部通过（20 passed / 0 failed）。
+- 25 个单元测试全部通过（25 passed / 0 failed / 1 ignored，忽略项为手动性能基准）。
 - Mock 全链路通过：`monitoring → warning → enforcing → cooldown → monitoring`。
 - 真实 USB 摄像头（USB/MSMF #0，640x480）验证通过：YOLOv8n 人体检测、近区判定、语音提醒、暂停、遮挡、撤防恢复均正常。
 - release 版实测约 15 FPS，单帧推理约 13–21 ms（同一台机器，随画面复杂度波动）。
@@ -26,8 +28,8 @@ cargo build --release
 结果：
 
 ```text
-running 20 tests
-test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+running 26 tests
+test result: ok. 25 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out
 Finished `release` profile [optimized] target(s)
 ```
 
@@ -42,11 +44,13 @@ Finished `release` profile [optimized] target(s)
 ```text
 state = enforcing
 camera = USB/MSMF #0 640x480 (请求 15fps)
-detector = YOLOv8n ONNX 640x640
-fps ≈ 15.2
-inference_ms ≈ 13.8
+detector = YOLOv8n ONNX 640x640 (CPU 基线)
+fps ≈ 15.2（该次基线测试的采集 FPS）
+inference_ms ≈ 13.8（CPU 基线）
 tv.last_action = block
 ```
+
+2026-12-05 性能优化复验（DirectML 自动选择）：检测约 9.4 FPS，单帧推理约 23.6 ms，进程 CPU 约 3.7%，内存约 125 MB；同机 CPU 模式约 18.7 ms/帧但 CPU 占用约 55%～67%，因此 `auto` 保持 DirectML GPU 路径。
 
 事件序列：
 

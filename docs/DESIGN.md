@@ -118,7 +118,7 @@ ffmpeg -rtsp_transport tcp -i <url> -an -vf scale=640:-2 -f rawvideo -pix_fmt rg
   - 类别分数不做 sigmoid（YOLOv8 导出已含概率），框坐标是输入尺度；
   - NMS IoU 阈值默认 `0.45`；
   - 过滤面积过小或宽高比异常的框（默认最小面积 0.2% 画面、宽高比 0.15–1.2）。
-- 推理后端：ONNX Runtime（`ort`），CPU；可配置线程数。模型缺失时进入 `degraded` 状态，不崩溃。
+- 推理后端：ONNX Runtime（`ort`）；Windows 默认 `execution_provider = "auto"`，启动时按实际检测间隔实测选择 DirectML GPU 或 CPU，DirectML 不可用或明显过慢时自动回退 CPU；可配置线程数。模型缺失时进入 `degraded` 状态，不崩溃。
 - 模型文件：`models/yolov8n.onnx`（约 12.8 MB，Ultralytics AGPL-3.0，详见 `models/MODEL_LICENSE.md`）。
 
 ### 4.2 儿童判定策略（必须明确局限）
@@ -427,11 +427,14 @@ Cooldown ──cooldown_expired──▶ Monitoring
 
 ## 14. 性能与资源
 
-- 采集：640×480@30 或 720p@15；解码后缩放到 640 宽。
-- 检测：默认每 2 帧检测一次（约 5–10 FPS，取决于 CPU），YOLOv8n CPU 单帧约 20–60 ms（现代 x86）。
+- 采集：按 `camera.fps` 采集；RTSP 由 ffmpeg 先降帧到目标 FPS，MSMF 请求 MJPEG 以避免高开销原始格式。
+- 调度：单槽“最新帧”缓存；检测忙时覆盖旧帧，始终处理最新画面，`detection.interval_ms` 控制最大推理频率（默认 10 FPS）。
+- 检测：YOLOv8n 640×640；Windows 默认优先 DirectML GPU，启动时按检测间隔实测 DML/CPU 延迟，失败或明显过慢自动回退 CPU；CPU 路径关闭 ONNX 线程自旋以降低空闲占用。
+- 预处理：复用输入缓冲，直接完成 letterbox、缩放与归一化，避免每帧整帧复制和中间图像分配。
+- 预览：独立预览线程按 80ms 上限编码 JPEG；仅当存在 MJPEG 客户端时执行叠加与编码，且最大宽度限制为 640。
 - 内存：模型约 13 MB + ONNX Runtime 约 100–200 MB；帧缓存 < 50 MB。
 - 启动时间：< 3 秒（模型预热后）。
-- 空闲 CPU：< 2%（无检测时）；检测时单核 20–50%。
+- 空闲 CPU：无预览客户端时不做 JPEG 编码；检测时优先使用 GPU，CPU 仅保留摄像头解码、推理调度与轻量后处理。
 
 ## 15. 验收标准
 
@@ -492,5 +495,5 @@ tv-guard/
 
 - **P0（本次交付）**：单摄像头 USB、YOLOv8n、近区标定、状态机、语音、ADB/HTTP/command 适配、Web 控制台、后台启动、单实例互斥、控制失败重试、测试。
 - **P1**：RTSP 完善、家长模式、更多电视品牌原生协议、遮罩 APK。
-- **P2**：多摄像头、DirectML GPU、MQTT/Home Assistant 自动发现、移动端通知。
+- **P2**：多摄像头、MQTT/Home Assistant 自动发现、移动端通知。
 

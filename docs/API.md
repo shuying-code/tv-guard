@@ -18,7 +18,7 @@ Authorization: Bearer <token>
   "armed": true,
   "camera": "USB/MSMF #0 640x480",
   "camera_ok": true,
-  "detector": "YOLOv8n ONNX 640x640",
+  "detector": "YOLOv8n ONNX 640x640 (DirectML)",
   "detector_ok": true,
   "fps": 12.5,
   "inference_ms": 45.0,

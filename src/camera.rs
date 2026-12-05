@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail};
 use std::io::{BufReader, Read};
 use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone)]
 pub struct Frame {
@@ -136,7 +136,12 @@ impl RtspCamera {
                 &config.rtsp_url,
                 "-an",
                 "-vf",
-                &format!("scale={}:{}", config.width, config.height),
+                &format!(
+                    "fps={},scale={}:{}",
+                    config.fps.max(1),
+                    config.width,
+                    config.height
+                ),
                 "-f",
                 "rawvideo",
                 "-pix_fmt",
@@ -193,6 +198,8 @@ pub struct MockCamera {
     height: u32,
     seq: u64,
     started: Instant,
+    interval: Duration,
+    last_frame: Option<Instant>,
 }
 
 impl MockCamera {
@@ -202,6 +209,8 @@ impl MockCamera {
             height: config.height,
             seq: 0,
             started: Instant::now(),
+            interval: Duration::from_secs_f64(1.0 / config.fps.max(1) as f64),
+            last_frame: None,
         }
     }
 }
@@ -212,8 +221,16 @@ impl CameraSource for MockCamera {
     }
 
     fn next_frame(&mut self) -> Result<Frame> {
-        use image::{Rgb, RgbImage};
-        let mut image = RgbImage::from_pixel(self.width, self.height, Rgb([28, 32, 42]));
+        if let Some(last) = self.last_frame {
+            let elapsed = last.elapsed();
+            if elapsed < self.interval {
+                std::thread::sleep(self.interval - elapsed);
+            }
+        }
+        self.last_frame = Some(Instant::now());
+        let width = self.width as usize;
+        let height = self.height as usize;
+        let mut rgb = [28u8, 32, 42].repeat(width * height);
         let t = self.started.elapsed().as_secs_f32() % 16.0;
         // 0-4s 无人；4-10s 儿童在近区；10-16s 离开
         if (4.0..10.0).contains(&t) {
@@ -221,36 +238,44 @@ impl CameraSource for MockCamera {
             let top = self.height as f32 * 0.35;
             let bottom = self.height as f32 * 0.92;
             let half_w = self.width as f32 * 0.09;
-            for y in top as u32..bottom as u32 {
-                for x in (center_x - half_w) as u32..(center_x + half_w) as u32 {
-                    if x < self.width && y < self.height {
-                        image.put_pixel(x, y, Rgb([245, 140, 40]));
-                    }
+            let body = [245u8, 140, 40];
+            for y in top as usize..bottom as usize {
+                let start = (y * width + (center_x - half_w) as usize) * 3;
+                let end = (y * width + (center_x + half_w) as usize) * 3;
+                for pixel in rgb[start..end].chunks_exact_mut(3) {
+                    pixel.copy_from_slice(&body);
                 }
             }
             // 头部
             let head_r = self.width as f32 * 0.055;
             let head_cy = top - head_r * 0.8;
-            for y in 0..self.height {
-                for x in 0..self.width {
+            let head = [245u8, 190, 120];
+            let y_min = (head_cy - head_r).max(0.0) as usize;
+            let y_max = (head_cy + head_r).min(self.height as f32) as usize;
+            let x_min = (center_x - head_r).max(0.0) as usize;
+            let x_max = (center_x + head_r).min(self.width as f32) as usize;
+            for y in y_min..y_max {
+                for x in x_min..x_max {
                     let dx = x as f32 - center_x;
                     let dy = y as f32 - head_cy;
                     if dx * dx + dy * dy < head_r * head_r {
-                        image.put_pixel(x, y, Rgb([245, 190, 120]));
+                        let index = (y * width + x) * 3;
+                        rgb[index..index + 3].copy_from_slice(&head);
                     }
                 }
             }
         }
         // 简单的地面参考线
-        for x in 0..self.width {
-            let y = (self.height as f32 * 0.55) as u32;
-            image.put_pixel(x, y, Rgb([70, 90, 110]));
+        let line_y = (self.height as f32 * 0.55) as usize;
+        let line_start = line_y * width * 3;
+        for pixel in rgb[line_start..line_start + width * 3].chunks_exact_mut(3) {
+            pixel.copy_from_slice(&[70u8, 90, 110]);
         }
         self.seq += 1;
         Ok(Frame {
             width: self.width,
             height: self.height,
-            rgb: Arc::new(image.into_raw()),
+            rgb: Arc::new(rgb),
             seq: self.seq,
             captured_at: Instant::now(),
         })
@@ -266,19 +291,16 @@ impl MockDetectorScanner {
         let mut max_x = 0u32;
         let mut max_y = 0u32;
         let mut found = false;
-        for y in 0..frame.height {
-            for x in 0..frame.width {
-                let idx = ((y * frame.width + x) * 3) as usize;
-                let r = frame.rgb[idx];
-                let g = frame.rgb[idx + 1];
-                let b = frame.rgb[idx + 2];
-                if r > 220 && g > 80 && g < 220 && b < 80 {
-                    found = true;
-                    min_x = min_x.min(x);
-                    min_y = min_y.min(y);
-                    max_x = max_x.max(x);
-                    max_y = max_y.max(y);
-                }
+        let width = frame.width;
+        for (index, pixel) in frame.rgb.chunks_exact(3).enumerate() {
+            if pixel[0] > 220 && pixel[1] > 80 && pixel[1] < 220 && pixel[2] < 80 {
+                let x = index as u32 % width;
+                let y = index as u32 / width;
+                found = true;
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
             }
         }
         if found && max_x > min_x && max_y > min_y {

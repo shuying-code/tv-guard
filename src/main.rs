@@ -61,7 +61,7 @@ enum CliCommand {
     },
 }
 
-#[tokio::main]
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
     let needs_single_instance = matches!(

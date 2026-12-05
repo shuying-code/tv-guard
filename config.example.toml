@@ -23,6 +23,8 @@ input_size = 640
 intra_threads = 4
 interval_ms = 100
 min_box_area_ratio = 0.002
+# auto: Windows 启动时实测延迟，优先 DirectML GPU，失败或明显过慢自动回退 CPU；也可显式指定 cpu / directml
+execution_provider = "auto"
 
 [zone]
 # 归一化坐标 [x, y]，顺序顺时针；默认是画面下方中间梯形

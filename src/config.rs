@@ -88,6 +88,7 @@ pub struct DetectionConfig {
     pub intra_threads: usize,
     pub interval_ms: u64,
     pub min_box_area_ratio: f32,
+    pub execution_provider: String,
 }
 
 impl Default for DetectionConfig {
@@ -100,6 +101,7 @@ impl Default for DetectionConfig {
             intra_threads: 4,
             interval_ms: 100,
             min_box_area_ratio: 0.002,
+            execution_provider: "auto".to_string(),
         }
     }
 }
@@ -395,6 +397,12 @@ impl Config {
         }
         if self.detection.input_size < 64 || !self.detection.input_size.is_multiple_of(32) {
             bail!("detection.input_size 必须是 32 的倍数且不小于 64");
+        }
+        if !matches!(
+            self.detection.execution_provider.as_str(),
+            "auto" | "cpu" | "directml"
+        ) {
+            bail!("detection.execution_provider 必须是 auto、cpu 或 directml");
         }
         if self.zone.polygon.len() < 3 {
             bail!("zone.polygon 至少需要 3 个点");

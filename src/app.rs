@@ -5,11 +5,12 @@ use crate::detector::{PersonDetector, create_detector};
 use crate::geometry::{GroundHomography, estimate_height_cm, point_in_polygon, zone_overlap_ratio};
 use crate::overlay::{encode_jpeg, render_overlay};
 use crate::policy::{PolicyAction, PolicyEngine, PolicyState, PolicyTiming};
-use crate::state::{AppState, TrackView, track_view};
+use crate::state::{AppState, PreviewJob, TrackView, track_view};
 use crate::tracker::{TrackedBox, Tracker};
 use crate::tv::TvManager;
 use crate::web;
 use anyhow::{Context, Result};
+use parking_lot::{Condvar, Mutex};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -18,15 +19,13 @@ use tracing::{error, info, warn};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
+const PREVIEW_MAX_WIDTH: u32 = 640;
+const PREVIEW_INTERVAL: Duration = Duration::from_millis(80);
+
 #[derive(Debug, Clone)]
 pub struct ProcessedFrame {
-    pub seq: u64,
     pub processed_at: Instant,
-    pub jpeg: Vec<u8>,
-    pub people: usize,
     pub targets_in_zone: usize,
-    pub fps: f32,
-    pub inference_ms: f32,
 }
 
 pub async fn run(config_path: PathBuf) -> Result<()> {
@@ -149,13 +148,14 @@ fn start_pipeline(
     config: Config,
 ) -> watch::Receiver<Option<Arc<ProcessedFrame>>> {
     let (processed_tx, processed_rx) = watch::channel::<Option<Arc<ProcessedFrame>>>(None);
-    let (frame_tx, frame_rx) = std::sync::mpsc::sync_channel::<Frame>(1);
+    let latest = Arc::new(LatestFrame::new());
 
     let camera_state = state.clone();
     let camera_config = config.camera.clone();
+    let camera_latest = latest.clone();
     std::thread::Builder::new()
         .name("camera".to_string())
-        .spawn(move || camera_loop(camera_state, camera_config, frame_tx))
+        .spawn(move || camera_loop(camera_state, camera_config, camera_latest))
         .expect("spawn camera thread");
 
     let detector_state = state.clone();
@@ -170,18 +170,66 @@ fn start_pipeline(
                 detector_config,
                 model_path,
                 camera_backend,
-                frame_rx,
+                latest,
                 processed_tx,
             )
         })
         .expect("spawn detector thread");
+
+    let preview_state = state.clone();
+    std::thread::Builder::new()
+        .name("preview".to_string())
+        .spawn(move || preview_loop(preview_state))
+        .expect("spawn preview thread");
+
     processed_rx
+}
+
+struct LatestFrame {
+    slot: Mutex<Option<Frame>>,
+    cv: Condvar,
+}
+
+impl LatestFrame {
+    fn new() -> Self {
+        Self {
+            slot: Mutex::new(None),
+            cv: Condvar::new(),
+        }
+    }
+
+    fn push(&self, frame: Frame) {
+        *self.slot.lock() = Some(frame);
+        self.cv.notify_one();
+    }
+
+    fn wait_take(&self) -> Frame {
+        let mut slot = self.slot.lock();
+        while slot.is_none() {
+            self.cv.wait(&mut slot);
+        }
+        slot.take().expect("frame slot must be filled")
+    }
+
+    fn wait_until_replace(&self, mut current: Frame, deadline: Instant) -> Frame {
+        let mut slot = self.slot.lock();
+        loop {
+            if let Some(newer) = slot.take() {
+                current = newer;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return current;
+            }
+            self.cv.wait_for(&mut slot, remaining);
+        }
+    }
 }
 
 fn camera_loop(
     state: Arc<AppState>,
     config: crate::config::CameraConfig,
-    frame_tx: std::sync::mpsc::SyncSender<Frame>,
+    latest: Arc<LatestFrame>,
 ) {
     let mut last_ok: Option<bool> = None;
     let mut retry_delay = Duration::from_secs(2);
@@ -201,9 +249,7 @@ fn camera_loop(
                 }
                 loop {
                     match camera.next_frame() {
-                        Ok(frame) => {
-                            let _ = frame_tx.try_send(frame);
-                        }
+                        Ok(frame) => latest.push(frame),
                         Err(error) => {
                             {
                                 let mut snapshot = state.snapshot.write();
@@ -245,11 +291,12 @@ fn detector_loop(
     config: crate::config::DetectionConfig,
     model_path: PathBuf,
     camera_backend: CameraBackend,
-    frame_rx: std::sync::mpsc::Receiver<Frame>,
+    latest: Arc<LatestFrame>,
     processed_tx: watch::Sender<Option<Arc<ProcessedFrame>>>,
 ) {
+    let mut force_cpu = false;
     let mut detector: Option<Box<dyn PersonDetector>> =
-        match create_detector(&config, &model_path, &camera_backend) {
+        match create_detector(&config, &model_path, &camera_backend, force_cpu) {
             Ok(detector) => {
                 let description = detector.description();
                 {
@@ -270,10 +317,19 @@ fn detector_loop(
     let mut fps = 0.0_f32;
     let mut inference_ms = 0.0_f32;
     let mut last_processed_at: Option<Instant> = None;
+    let mut last_start: Option<Instant> = None;
     let mut detector_failures = 0u32;
+    let interval = Duration::from_millis(config.interval_ms.max(1));
+    let mut cached_config = state.config();
+    let mut homography = build_homography(&cached_config);
 
-    while let Ok(frame) = frame_rx.recv() {
+    loop {
+        let mut frame = latest.wait_take();
+        if let Some(last) = last_start {
+            frame = latest.wait_until_replace(frame, last + interval);
+        }
         let now = Instant::now();
+        last_start = Some(now);
         if let Some(last) = last_processed_at {
             let instant_fps = 1.0 / now.duration_since(last).as_secs_f32().max(0.001);
             fps = if fps <= 0.0 {
@@ -307,8 +363,11 @@ fn detector_loop(
             Vec::new()
         };
         if rebuild_detector {
+            if detector_failures >= 5 {
+                force_cpu = true;
+            }
             state.push_event("warn", "detector", "推理连续失败，尝试重建 ONNX 会话");
-            match create_detector(&config, &model_path, &camera_backend) {
+            match create_detector(&config, &model_path, &camera_backend, force_cpu) {
                 Ok(fresh) => {
                     let description = fresh.description();
                     {
@@ -336,16 +395,22 @@ fn detector_loop(
         let boxes: Vec<(crate::geometry::BBox, f32)> =
             detections.iter().map(|d| (d.bbox, d.score)).collect();
         let tracked = tracker.update(&boxes, now);
-        let config = state.config.read().clone();
-        let (track_views, targets_in_zone) =
-            evaluate_tracks(&tracked, &config, frame.width, frame.height);
-        let active =
-            state.snapshot.read().state == "enforcing" || state.snapshot.read().state == "warning";
-        let overlay = render_overlay(&frame, &config.zone.polygon, &track_views, active).ok();
-        let jpeg = overlay
-            .as_ref()
-            .and_then(|image| encode_jpeg(image, 78).ok())
-            .unwrap_or_default();
+        let current_config = state.config();
+        if !Arc::ptr_eq(&current_config, &cached_config) {
+            cached_config = current_config;
+            homography = build_homography(&cached_config);
+        }
+        let (track_views, targets_in_zone) = evaluate_tracks(
+            &tracked,
+            &cached_config,
+            frame.width,
+            frame.height,
+            homography.as_ref(),
+        );
+        let active = {
+            let snapshot = state.snapshot.read();
+            snapshot.state == "enforcing" || snapshot.state == "warning"
+        };
         {
             let mut snapshot = state.snapshot.write();
             snapshot.fps = fps;
@@ -358,18 +423,49 @@ fn detector_loop(
             snapshot.targets_in_zone = targets_in_zone;
             snapshot.tracks = track_views.clone();
         }
-        state.update_jpeg(jpeg.clone());
-        state.update_frame(frame.clone());
+        state.push_preview(Arc::new(PreviewJob {
+            frame: frame.clone(),
+            tracks: track_views.clone(),
+            polygon: cached_config.zone.polygon.clone(),
+            active,
+        }));
         let processed = ProcessedFrame {
-            seq: frame.seq,
             processed_at: now,
-            jpeg,
-            people: track_views.len(),
             targets_in_zone,
-            fps,
-            inference_ms,
         };
         let _ = processed_tx.send(Some(Arc::new(processed)));
+    }
+}
+
+fn preview_loop(state: Arc<AppState>) {
+    let mut last_encode = Instant::now()
+        .checked_sub(PREVIEW_INTERVAL)
+        .unwrap_or_else(Instant::now);
+    loop {
+        let mut job = state.wait_preview_job();
+        let remaining = PREVIEW_INTERVAL.saturating_sub(last_encode.elapsed());
+        if !remaining.is_zero() {
+            std::thread::sleep(remaining);
+            job = state.latest_preview_job().unwrap_or(job);
+        }
+        if !state.has_preview_clients() {
+            continue;
+        }
+        let result = render_overlay(
+            &job.frame,
+            &job.polygon,
+            &job.tracks,
+            job.active,
+            PREVIEW_MAX_WIDTH,
+        )
+        .and_then(|image| encode_jpeg(&image, 78));
+        match result {
+            Ok(jpeg) => {
+                state.publish_jpeg(jpeg);
+                last_encode = Instant::now();
+            }
+            Err(error) => warn!("预览帧编码失败: {error:#}"),
+        }
     }
 }
 
@@ -378,10 +474,10 @@ fn evaluate_tracks(
     config: &Config,
     frame_w: u32,
     frame_h: u32,
+    homography: Option<&GroundHomography>,
 ) -> (Vec<TrackView>, usize) {
     let mut views = Vec::with_capacity(tracked.len());
     let mut targets = 0usize;
-    let homography = build_homography(config);
     for track in tracked {
         let foot = track.bbox.foot_point();
         let foot_in_zone = point_in_polygon(
@@ -389,13 +485,17 @@ fn evaluate_tracks(
             foot.1 / frame_h as f32,
             &config.zone.polygon,
         );
-        let overlap = zone_overlap_ratio(&track.bbox, &config.zone.polygon, frame_w, frame_h);
+        let overlap = if config.zone.use_foot_point {
+            0.0
+        } else {
+            zone_overlap_ratio(&track.bbox, &config.zone.polygon, frame_w, frame_h)
+        };
         let in_zone = if config.zone.use_foot_point {
             foot_in_zone
         } else {
             overlap >= config.zone.overlap_threshold
         };
-        let (distance_m, estimated_height_cm) = if let Some(h) = &homography {
+        let (distance_m, estimated_height_cm) = if let Some(h) = homography {
             let (_, gy) = h.map(foot.0 / frame_w as f32, foot.1 / frame_h as f32);
             let distance = gy.max(0.0);
             let height = estimate_height_cm(
@@ -459,7 +559,7 @@ async fn policy_loop(
     state: Arc<AppState>,
     processed_rx: watch::Receiver<Option<Arc<ProcessedFrame>>>,
 ) {
-    let config = state.config.read().clone();
+    let config = state.config();
     let timing = PolicyTiming {
         trigger: Duration::from_millis(config.policy.trigger_ms),
         grace: Duration::from_millis(config.policy.grace_ms),
@@ -551,8 +651,6 @@ async fn policy_loop(
                 ),
             );
             last_state = policy.state();
-        } else {
-            state.set_state(policy.state().as_str());
         }
     }
 }
@@ -611,4 +709,43 @@ pub fn spawn_health_task(state: Arc<AppState>) -> tokio::task::JoinHandle<()> {
             state.tv.refresh_health().await;
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_frame(seq: u64) -> Frame {
+        Frame {
+            width: 16,
+            height: 16,
+            rgb: Arc::new(vec![0u8; 16 * 16 * 3]),
+            seq,
+            captured_at: Instant::now(),
+        }
+    }
+
+    #[test]
+    fn latest_frame_keeps_only_newest() {
+        let latest = LatestFrame::new();
+        latest.push(test_frame(1));
+        latest.push(test_frame(2));
+        assert_eq!(latest.wait_take().seq, 2);
+    }
+
+    #[test]
+    fn wait_until_replace_prefers_newer_frame() {
+        let latest = Arc::new(LatestFrame::new());
+        latest.push(test_frame(1));
+        let first = latest.wait_take();
+        let deadline = Instant::now() + Duration::from_millis(100);
+        let writer = latest.clone();
+        let handle = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            writer.push(test_frame(2));
+        });
+        let selected = latest.wait_until_replace(first, deadline);
+        handle.join().unwrap();
+        assert_eq!(selected.seq, 2);
+    }
 }
