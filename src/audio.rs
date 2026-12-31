@@ -141,21 +141,35 @@ fn generate_sapi_wav(config: &VoiceConfig, text: &str, path: &Path) -> Result<()
          $s.SetOutputToWaveFile('{escaped_path}'); $s.Speak('{escaped_text}'); $s.Dispose();",
         rate = config.rate.clamp(-10, 10),
     );
-    let status = std::process::Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            &script,
-        ])
-        .status()
-        .context("启动 PowerShell/SAPI 失败")?;
-    if !status.success() {
-        anyhow::bail!("PowerShell/SAPI 返回失败状态: {status}");
+    use std::os::windows::process::CommandExt;
+    let mut cmd = std::process::Command::new("powershell.exe");
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        &script,
+    ])
+    .creation_flags(0x0800_0000)
+    .stdin(std::process::Stdio::null())
+    .stdout(std::process::Stdio::null())
+    .stderr(std::process::Stdio::null());
+    let mut child = cmd.spawn().context("启动 PowerShell/SAPI 失败")?;
+    crate::camera::assign_to_kill_on_close_job(&child);
+    let deadline = std::time::Instant::now() + Duration::from_secs(15);
+    loop {
+        match child.try_wait().context("等待 PowerShell/SAPI 失败")? {
+            Some(status) if status.success() => return Ok(()),
+            Some(status) => anyhow::bail!("PowerShell/SAPI 返回失败状态: {status}"),
+            None if std::time::Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = crate::camera::wait_child_bounded(&mut child, Duration::from_secs(2));
+                anyhow::bail!("PowerShell/SAPI 生成语音超时（已强制结束）");
+            }
+            None => std::thread::sleep(Duration::from_millis(50)),
+        }
     }
-    Ok(())
 }
 
 fn generate_beep_wav(path: &Path) -> Result<()> {
