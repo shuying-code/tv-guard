@@ -1,289 +1,289 @@
-mod app;
+mod app; // 声明子模块 app
 
-use tvg_domain::config;
-use tvg_infra_actuators::single_instance;
-use tvg_infra_camera::camera;
+use tvg_domain::config; // 引入模块 tvg_domain::config
+use tvg_infra_actuators::single_instance; // 引入模块 tvg_infra_actuators::single_instance
+use tvg_infra_camera::camera; // 引入模块 tvg_infra_camera::camera
 
-use anyhow::{Context, Result, bail};
-use clap::{Parser, Subcommand};
-use std::path::PathBuf;
-use std::process::Command;
+use anyhow::{Context, Result, bail}; // 引入模块 anyhow::
+use clap::{Parser, Subcommand}; // 引入模块 clap::
+use std::path::PathBuf; // 引入模块 std::path::PathBuf
+use std::process::Command; // 引入模块 std::process::Command
 
-#[derive(Parser)]
-#[command(name = "tv-guard", version, about = "儿童看电视距离守护系统")]
-struct Cli {
-    #[command(subcommand)]
-    command: Option<CliCommand>,
-}
+#[derive(Parser)] // 派生常用特征实现
+#[command(name = "tv-guard", version, about = "儿童看电视距离守护系统")] // 命令行参数属性
+struct Cli { // 定义结构体 Cli
+    #[command(subcommand)] // 命令行参数属性
+    command: Option<CliCommand>, // 字段/参数 command
+} // 结束代码块
 
-#[derive(Subcommand)]
-enum CliCommand {
+#[derive(Subcommand)] // 派生常用特征实现
+enum CliCommand { // 定义枚举 CliCommand
     /// 前台运行（调试用）
-    Run {
-        #[arg(short, long, default_value = "config.toml")]
-        config: PathBuf,
-    },
+    Run { // 构造或分支 Run
+        #[arg(short, long, default_value = "config.toml")] // 命令行参数属性
+        config: PathBuf, // 字段/参数 config
+    }, // 结束代码块
     /// 枚举摄像头，可选抓取一帧
-    ProbeCamera {
-        #[arg(long, default_value_t = 0)]
-        index: u32,
-        #[arg(long)]
-        grab: Option<PathBuf>,
-    },
+    ProbeCamera { // 构造或分支 ProbeCamera
+        #[arg(long, default_value_t = 0)] // 命令行参数属性
+        index: u32, // 字段/参数 index
+        #[arg(long)] // 命令行参数属性
+        grab: Option<PathBuf>, // 字段/参数 grab
+    }, // 结束代码块
     /// 安装为当前用户登录时隐藏启动（计划任务优先，失败回退启动文件夹）
-    InstallStartup {
-        #[arg(short, long, default_value = "config.toml")]
-        config: PathBuf,
-    },
+    InstallStartup { // 构造或分支 InstallStartup
+        #[arg(short, long, default_value = "config.toml")] // 命令行参数属性
+        config: PathBuf, // 字段/参数 config
+    }, // 结束代码块
     /// 删除登录启动计划任务
-    UninstallStartup,
+    UninstallStartup, // 构造或分支 UninstallStartup
     /// 安装为 Windows 服务（需要管理员）
-    InstallService {
-        #[arg(short, long, default_value = "config.toml")]
-        config: PathBuf,
-    },
+    InstallService { // 构造或分支 InstallService
+        #[arg(short, long, default_value = "config.toml")] // 命令行参数属性
+        config: PathBuf, // 字段/参数 config
+    }, // 结束代码块
     /// 卸载 Windows 服务（需要管理员）
-    UninstallService,
+    UninstallService, // 构造或分支 UninstallService
     /// 作为 Windows 服务入口运行（由 SCM 调用）
-    Service {
-        #[arg(short, long, default_value = "config.toml")]
-        config: PathBuf,
-    },
-}
+    Service { // 构造或分支 Service
+        #[arg(short, long, default_value = "config.toml")] // 命令行参数属性
+        config: PathBuf, // 字段/参数 config
+    }, // 结束代码块
+} // 结束代码块
 
-#[tokio::main(flavor = "multi_thread", worker_threads = 2)]
-async fn main() -> Result<()> {
-    let cli = Cli::parse();
-    let needs_single_instance = matches!(
-        &cli.command,
-        None | Some(CliCommand::Run { .. }) | Some(CliCommand::Service { .. })
-    );
-    let _single_instance = if needs_single_instance {
-        Some(single_instance::SingleInstance::acquire(
-            r"Global\tv-guard",
-        )?)
-    } else {
-        None
-    };
-    match cli.command.unwrap_or(CliCommand::Run {
-        config: PathBuf::from("config.toml"),
-    }) {
-        CliCommand::Run { config } => app::run(config).await,
-        CliCommand::ProbeCamera { index, grab } => probe_camera(index, grab),
-        CliCommand::InstallStartup { config } => install_startup(config),
-        CliCommand::UninstallStartup => uninstall_startup(),
-        CliCommand::InstallService { config } => install_service(config),
-        CliCommand::UninstallService => uninstall_service(),
-        CliCommand::Service { config } => {
-            #[cfg(windows)]
-            {
-                tvg_infra_actuators::service::run_service(config, |cfg, rx| {
-                    app::run_with_shutdown(cfg, Some(rx))
-                })
-            }
-            #[cfg(not(windows))]
-            {
-                let _ = config;
-                bail!("Windows 服务仅支持 Windows")
-            }
-        }
-    }
-}
+#[tokio::main(flavor = "multi_thread", worker_threads = 2)] // 异步运行时主入口
+async fn main() -> Result<()> { // 定义异步函数 main
+    let cli = Cli::parse(); // 绑定变量 cli
+    let needs_single_instance = matches!( // 绑定变量 needs_single_instance
+        &cli.command, // 执行语句
+        None | Some(CliCommand::Run { .. }) | Some(CliCommand::Service { .. }) // 执行语句
+    ); // 执行语句
+    let _single_instance = if needs_single_instance { // 绑定变量 _single_instance
+        Some(single_instance::SingleInstance::acquire( // 构造有值选项
+            r"Global\tv-guard", // 执行语句
+        )?) // 执行语句
+    } else { // 否则分支
+        None // 空选项值
+    }; // 结束代码块
+    match cli.command.unwrap_or(CliCommand::Run { // 模式匹配分支
+        config: PathBuf::from("config.toml"), // 字段/参数 config
+    }) { // 执行语句
+        CliCommand::Run { config } => app::run(config).await, // 匹配分支处理
+        CliCommand::ProbeCamera { index, grab } => probe_camera(index, grab), // 匹配分支处理
+        CliCommand::InstallStartup { config } => install_startup(config), // 匹配分支处理
+        CliCommand::UninstallStartup => uninstall_startup(), // 匹配分支处理
+        CliCommand::InstallService { config } => install_service(config), // 匹配分支处理
+        CliCommand::UninstallService => uninstall_service(), // 匹配分支处理
+        CliCommand::Service { config } => { // 匹配分支处理
+            #[cfg(windows)] // 条件编译属性
+            { // 开始代码块
+                tvg_infra_actuators::service::run_service(config, |cfg, rx| { // 字段/参数 tvg_infra_actuators
+                    app::run_with_shutdown(cfg, Some(rx)) // 字段/参数 app
+                }) // 结束代码块
+            } // 结束代码块
+            #[cfg(not(windows))] // 条件编译属性
+            { // 开始代码块
+                let _ = config; // 绑定变量 _
+                bail!("Windows 服务仅支持 Windows") // 立即返回错误
+            } // 结束代码块
+        } // 结束代码块
+    } // 结束代码块
+} // 结束代码块
 
-fn probe_camera(index: u32, grab: Option<PathBuf>) -> Result<()> {
-    let cameras = camera::probe_cameras()?;
-    if cameras.is_empty() {
-        println!("没有找到摄像头");
-    } else {
-        println!("找到 {} 个摄像头：", cameras.len());
-        for camera in cameras {
-            println!("  {camera}");
-        }
-    }
-    if let Some(path) = grab {
-        let config = config::CameraConfig {
-            backend: config::CameraBackend::Msmf,
-            index,
-            width: 640,
-            height: 480,
-            fps: 30,
-            ..config::CameraConfig::default()
-        };
-        let mut source = camera::create_camera(&config)?;
-        let frame = source.next_frame()?;
-        let image = camera::frame_to_rgb_image(&frame)?;
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        image.save(&path)?;
-        println!("已保存抓帧: {}", path.display());
-    }
-    Ok(())
-}
+fn probe_camera(index: u32, grab: Option<PathBuf>) -> Result<()> { // 定义函数 probe_camera
+    let cameras = camera::probe_cameras()?; // 绑定变量 cameras
+    if cameras.is_empty() { // 条件判断
+        println!("没有找到摄像头"); // 输出控制台信息
+    } else { // 否则分支
+        println!("找到 {} 个摄像头：", cameras.len()); // 输出控制台信息
+        for camera in cameras { // 遍历循环
+            println!("  {camera}"); // 输出控制台信息
+        } // 结束代码块
+    } // 结束代码块
+    if let Some(path) = grab { // 模式匹配条件分支
+        let config = config::CameraConfig { // 绑定变量 config
+            backend: config::CameraBackend::Msmf, // 字段/参数 backend
+            index, // 传入或列举 index
+            width: 640, // 字段/参数 width
+            height: 480, // 字段/参数 height
+            fps: 30, // 字段/参数 fps
+            ..config::CameraConfig::default() // 链式调用
+        }; // 结束代码块
+        let mut source = camera::create_camera(&config)?; // 声明可变变量 source
+        let frame = source.next_frame()?; // 绑定变量 frame
+        let image = camera::frame_to_rgb_image(&frame)?; // 绑定变量 image
+        if let Some(parent) = path.parent() { // 模式匹配条件分支
+            std::fs::create_dir_all(parent)?; // 字段/参数 std
+        } // 结束代码块
+        image.save(&path)?; // 错误向上传播
+        println!("已保存抓帧: {}", path.display()); // 输出控制台信息
+    } // 结束代码块
+    Ok(()) // 返回成功结果
+} // 结束代码块
 
-fn install_startup(config: PathBuf) -> Result<()> {
-    let config = config
-        .canonicalize()
-        .with_context(|| format!("配置文件不存在: {}", config.display()))?;
-    let parsed = config::Config::load(&config)?;
-    let exe = std::env::current_exe().context("获取可执行文件路径失败")?;
-    let config_text = plain_path(&config);
-    let exe_text = plain_path(&exe);
-    let run_command = format!("\"{}\" run --config \"{}\"", exe_text, config_text);
+fn install_startup(config: PathBuf) -> Result<()> { // 定义函数 install_startup
+    let config = config // 绑定变量 config
+        .canonicalize() // 调用方法 canonicalize
+        .with_context(|| format!("配置文件不存在: {}", config.display()))?; // 错误处理与转换
+    let parsed = config::Config::load(&config)?; // 绑定变量 parsed
+    let exe = std::env::current_exe().context("获取可执行文件路径失败")?; // 绑定变量 exe
+    let config_text = plain_path(&config); // 绑定变量 config_text
+    let exe_text = plain_path(&exe); // 绑定变量 exe_text
+    let run_command = format!("\"{}\" run --config \"{}\"", exe_text, config_text); // 绑定变量 run_command
 
     // 通过 wscript 启动一个隐藏窗口的 VBS，避免后台运行时弹出控制台。
     // VBS 使用 UTF-16 LE + BOM 保存，确保中文路径（如 D:\工作区）不被 WSH 按 ANSI 误读。
-    let data_dir = parsed.data_dir();
-    std::fs::create_dir_all(&data_dir)?;
-    let vbs_path = data_dir.join("TvGuard-startup.vbs");
-    let vbs = format!(
-        "Set sh = CreateObject(\"WScript.Shell\")\r\nsh.Run {}, 0, False\r\n",
-        vbs_string_literal(&run_command)
-    );
-    let mut bytes = vec![0xFF, 0xFE];
-    for unit in vbs.encode_utf16() {
-        bytes.extend_from_slice(&unit.to_le_bytes());
-    }
-    std::fs::write(&vbs_path, bytes)
-        .with_context(|| format!("写入启动脚本失败: {}", vbs_path.display()))?;
+    let data_dir = parsed.data_dir(); // 绑定变量 data_dir
+    std::fs::create_dir_all(&data_dir)?; // 字段/参数 std
+    let vbs_path = data_dir.join("TvGuard-startup.vbs"); // 绑定变量 vbs_path
+    let vbs = format!( // 绑定变量 vbs
+        "Set sh = CreateObject(\"WScript.Shell\")\r\nsh.Run {}, 0, False\r\n", // 赋值 "Set sh
+        vbs_string_literal(&run_command) // 调用 vbs_string_literal
+    ); // 执行语句
+    let mut bytes = vec![0xFF, 0xFE]; // 声明可变变量 bytes
+    for unit in vbs.encode_utf16() { // 遍历循环
+        bytes.extend_from_slice(&unit.to_le_bytes()); // 执行语句
+    } // 结束代码块
+    std::fs::write(&vbs_path, bytes) // 字段/参数 std
+        .with_context(|| format!("写入启动脚本失败: {}", vbs_path.display()))?; // 错误处理与转换
 
-    let task_command = format!("wscript.exe //B \"{}\"", vbs_path.display());
-    let output = Command::new("schtasks")
-        .args([
-            "/Create",
-            "/TN",
-            "TvGuard",
-            "/SC",
-            "ONLOGON",
-            "/RL",
-            "LIMITED",
-            "/TR",
-            &task_command,
-            "/F",
-        ])
-        .output()
-        .context("调用 schtasks 失败")?;
-    if output.status.success() {
-        let startup_copy = startup_folder()?.join("TvGuard-startup.vbs");
-        let _ = std::fs::remove_file(startup_copy);
-        println!("已安装登录启动任务 TvGuard（计划任务）");
-        println!("任务命令: {task_command}");
-        println!("隐藏启动脚本: {}", vbs_path.display());
-        return Ok(());
-    }
+    let task_command = format!("wscript.exe //B \"{}\"", vbs_path.display()); // 绑定变量 task_command
+    let output = Command::new("schtasks") // 绑定变量 output
+        .args([ // 调用方法 args
+            "/Create", // 执行语句
+            "/TN", // 执行语句
+            "TvGuard", // 执行语句
+            "/SC", // 执行语句
+            "ONLOGON", // 执行语句
+            "/RL", // 执行语句
+            "LIMITED", // 执行语句
+            "/TR", // 执行语句
+            &task_command, // 执行语句
+            "/F", // 执行语句
+        ]) // 执行语句
+        .output() // 调用方法 output
+        .context("调用 schtasks 失败")?; // 错误处理与转换
+    if output.status.success() { // 条件判断
+        let startup_copy = startup_folder()?.join("TvGuard-startup.vbs"); // 绑定变量 startup_copy
+        let _ = std::fs::remove_file(startup_copy); // 绑定变量 _
+        println!("已安装登录启动任务 TvGuard（计划任务）"); // 输出控制台信息
+        println!("任务命令: {task_command}"); // 输出控制台信息
+        println!("隐藏启动脚本: {}", vbs_path.display()); // 输出控制台信息
+        return Ok(()); // 返回结果
+    } // 结束代码块
 
     // 无管理员权限时 schtasks 可能返回 Access denied；回退到当前用户启动文件夹，无需提权。
-    let fallback = startup_folder()?.join("TvGuard-startup.vbs");
-    std::fs::copy(&vbs_path, &fallback)
-        .with_context(|| format!("写入启动文件夹失败: {}", fallback.display()))?;
-    println!("计划任务创建受限，已改为当前用户登录启动（启动文件夹）");
-    println!("启动脚本: {}", fallback.display());
-    Ok(())
-}
+    let fallback = startup_folder()?.join("TvGuard-startup.vbs"); // 绑定变量 fallback
+    std::fs::copy(&vbs_path, &fallback) // 字段/参数 std
+        .with_context(|| format!("写入启动文件夹失败: {}", fallback.display()))?; // 错误处理与转换
+    println!("计划任务创建受限，已改为当前用户登录启动（启动文件夹）"); // 输出控制台信息
+    println!("启动脚本: {}", fallback.display()); // 输出控制台信息
+    Ok(()) // 返回成功结果
+} // 结束代码块
 
-fn vbs_string_literal(value: &str) -> String {
-    format!("\"{}\"", value.replace('"', "\"\""))
-}
+fn vbs_string_literal(value: &str) -> String { // 定义函数 vbs_string_literal
+    format!("\"{}\"", value.replace('"', "\"\"")) // 格式化字符串
+} // 结束代码块
 
-fn plain_path(path: &std::path::Path) -> String {
-    let text = path.display().to_string();
-    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
-        format!(r"\\{rest}")
-    } else if let Some(rest) = text.strip_prefix(r"\\?\") {
-        rest.to_string()
-    } else {
-        text
-    }
-}
+fn plain_path(path: &std::path::Path) -> String { // 定义函数 plain_path
+    let text = path.display().to_string(); // 绑定变量 text
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") { // 模式匹配条件分支
+        format!(r"\\{rest}") // 格式化字符串
+    } else if let Some(rest) = text.strip_prefix(r"\\?\") { // 否则若满足条件
+        rest.to_string() // 执行语句
+    } else { // 否则分支
+        text // 执行语句
+    } // 结束代码块
+} // 结束代码块
 
-fn startup_folder() -> Result<PathBuf> {
-    let appdata = std::env::var_os("APPDATA").context("环境变量 APPDATA 未设置")?;
-    Ok(PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Startup"))
-}
+fn startup_folder() -> Result<PathBuf> { // 定义函数 startup_folder
+    let appdata = std::env::var_os("APPDATA").context("环境变量 APPDATA 未设置")?; // 绑定变量 appdata
+    Ok(PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Startup")) // 返回成功结果
+} // 结束代码块
 
-fn uninstall_startup() -> Result<()> {
-    let task_output = Command::new("schtasks")
-        .args(["/Delete", "/TN", "TvGuard", "/F"])
-        .output()
-        .context("调用 schtasks 失败")?;
-    let task_removed = task_output.status.success();
+fn uninstall_startup() -> Result<()> { // 定义函数 uninstall_startup
+    let task_output = Command::new("schtasks") // 绑定变量 task_output
+        .args(["/Delete", "/TN", "TvGuard", "/F"]) // 调用方法 args
+        .output() // 调用方法 output
+        .context("调用 schtasks 失败")?; // 错误处理与转换
+    let task_removed = task_output.status.success(); // 绑定变量 task_removed
 
-    let startup_copy = startup_folder()?.join("TvGuard-startup.vbs");
-    let folder_removed = startup_copy.exists();
-    if folder_removed {
-        std::fs::remove_file(&startup_copy)
-            .with_context(|| format!("删除启动脚本失败: {}", startup_copy.display()))?;
-    }
-    if !task_removed && !folder_removed {
-        bail!("未找到 TvGuard 登录启动项（任务不存在且启动文件夹无脚本）");
-    }
-    println!("已删除 TvGuard 登录启动项");
-    Ok(())
-}
+    let startup_copy = startup_folder()?.join("TvGuard-startup.vbs"); // 绑定变量 startup_copy
+    let folder_removed = startup_copy.exists(); // 绑定变量 folder_removed
+    if folder_removed { // 条件判断
+        std::fs::remove_file(&startup_copy) // 字段/参数 std
+            .with_context(|| format!("删除启动脚本失败: {}", startup_copy.display()))?; // 错误处理与转换
+    } // 结束代码块
+    if !task_removed && !folder_removed { // 条件判断
+        bail!("未找到 TvGuard 登录启动项（任务不存在且启动文件夹无脚本）"); // 立即返回错误
+    } // 结束代码块
+    println!("已删除 TvGuard 登录启动项"); // 输出控制台信息
+    Ok(()) // 返回成功结果
+} // 结束代码块
 
-fn install_service(config: PathBuf) -> Result<()> {
-    let config = config
-        .canonicalize()
-        .with_context(|| format!("配置文件不存在: {}", config.display()))?;
-    let exe = std::env::current_exe().context("获取可执行文件路径失败")?;
-    let bin_path = format!(
-        "\"{}\" service --config \"{}\"",
-        plain_path(&exe),
-        plain_path(&config)
-    );
-    let status = Command::new("sc.exe")
-        .args([
-            "create",
-            "TvGuard",
-            "binPath=",
-            &bin_path,
-            "start=",
-            "auto",
-            "DisplayName=",
-            "TV Guard 电视护眼守卫",
-        ])
-        .status()
-        .context("调用 sc.exe 失败")?;
-    if !status.success() {
-        bail!("安装 Windows 服务失败（请以管理员身份运行）");
-    }
-    println!(
-        "已安装服务 TvGuard。请确认 USB 摄像头在服务会话中可访问；否则优先使用 install-startup。"
-    );
-    Ok(())
-}
+fn install_service(config: PathBuf) -> Result<()> { // 定义函数 install_service
+    let config = config // 绑定变量 config
+        .canonicalize() // 调用方法 canonicalize
+        .with_context(|| format!("配置文件不存在: {}", config.display()))?; // 错误处理与转换
+    let exe = std::env::current_exe().context("获取可执行文件路径失败")?; // 绑定变量 exe
+    let bin_path = format!( // 绑定变量 bin_path
+        "\"{}\" service --config \"{}\"", // 执行语句
+        plain_path(&exe), // 调用 plain_path
+        plain_path(&config) // 调用 plain_path
+    ); // 执行语句
+    let status = Command::new("sc.exe") // 绑定变量 status
+        .args([ // 调用方法 args
+            "create", // 执行语句
+            "TvGuard", // 执行语句
+            "binPath=", // 执行语句
+            &bin_path, // 执行语句
+            "start=", // 执行语句
+            "auto", // 执行语句
+            "DisplayName=", // 执行语句
+            "TV Guard 电视护眼守卫", // 执行语句
+        ]) // 执行语句
+        .status() // 调用方法 status
+        .context("调用 sc.exe 失败")?; // 错误处理与转换
+    if !status.success() { // 条件判断
+        bail!("安装 Windows 服务失败（请以管理员身份运行）"); // 立即返回错误
+    } // 结束代码块
+    println!( // 输出控制台信息
+        "已安装服务 TvGuard。请确认 USB 摄像头在服务会话中可访问；否则优先使用 install-startup。" // 执行语句
+    ); // 执行语句
+    Ok(()) // 返回成功结果
+} // 结束代码块
 
-fn uninstall_service() -> Result<()> {
-    let _ = Command::new("sc.exe").args(["stop", "TvGuard"]).status();
-    let status = Command::new("sc.exe")
-        .args(["delete", "TvGuard"])
-        .status()
-        .context("调用 sc.exe 失败")?;
-    if !status.success() {
-        bail!("卸载 Windows 服务失败（请以管理员身份运行）");
-    }
-    println!("已卸载服务 TvGuard");
-    Ok(())
-}
+fn uninstall_service() -> Result<()> { // 定义函数 uninstall_service
+    let _ = Command::new("sc.exe").args(["stop", "TvGuard"]).status(); // 绑定变量 _
+    let status = Command::new("sc.exe") // 绑定变量 status
+        .args(["delete", "TvGuard"]) // 调用方法 args
+        .status() // 调用方法 status
+        .context("调用 sc.exe 失败")?; // 错误处理与转换
+    if !status.success() { // 条件判断
+        bail!("卸载 Windows 服务失败（请以管理员身份运行）"); // 立即返回错误
+    } // 结束代码块
+    println!("已卸载服务 TvGuard"); // 输出控制台信息
+    Ok(()) // 返回成功结果
+} // 结束代码块
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+#[cfg(test)] // 仅测试环境编译
+mod tests { // 声明子模块 tests
+    use super::*; // 引入模块 super::*
 
-    #[test]
-    fn vbs_string_escapes_quotes() {
-        assert_eq!(vbs_string_literal(r#"say "hi""#), r#""say ""hi""""#);
-    }
+    #[test] // 单元测试用例标记
+    fn vbs_string_escapes_quotes() { // 定义函数 vbs_string_escapes_quotes
+        assert_eq!(vbs_string_literal(r#"say "hi""#), r#""say ""hi""""#); // 断言校验结果
+    } // 结束代码块
 
-    #[test]
-    fn plain_path_strips_verbatim_prefix() {
-        assert_eq!(
-            plain_path(std::path::Path::new(r"\\?\C:\work\中文路径\tv-guard")),
-            r"C:\work\中文路径\tv-guard"
-        );
-        assert_eq!(
-            plain_path(std::path::Path::new(r"\\?\UNC\server\share\tv-guard")),
-            r"\\server\share\tv-guard"
-        );
-    }
-}
+    #[test] // 单元测试用例标记
+    fn plain_path_strips_verbatim_prefix() { // 定义函数 plain_path_strips_verbatim_prefix
+        assert_eq!( // 断言校验结果
+            plain_path(std::path::Path::new(r"\\?\C:\work\中文路径\tv-guard")), // 调用 plain_path
+            r"C:\work\中文路径\tv-guard" // 执行语句
+        ); // 执行语句
+        assert_eq!( // 断言校验结果
+            plain_path(std::path::Path::new(r"\\?\UNC\server\share\tv-guard")), // 调用 plain_path
+            r"\\server\share\tv-guard" // 执行语句
+        ); // 执行语句
+    } // 结束代码块
+} // 结束代码块

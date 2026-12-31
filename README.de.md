@@ -1,0 +1,232 @@
+# TV Guard (TV-Abstandswächter für Kinder)
+
+<p align="center">🌐 <b>语言 / Language</b>：<a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt-BR.md">Português</a></p>
+
+**Local-First-System zur Überwachung des Fernsehabstands von Kindern.** Eine Kamera erkennt Personen in der Nahzone vor dem Fernseher, gibt zuerst eine Sprachwarnung aus, pausiert und blockiert den TV nach Ablauf der Schonfrist und setzt die Wiedergabe automatisch fort, sobald der Bereich frei ist.
+
+> Kein Konto, kein Abo, keine Telemetrie, kein Cloud-Upload. Lauscht standardmäßig nur auf `127.0.0.1:47831`; Videobilder werden ausschließlich im Arbeitsspeicher verarbeitet.
+
+<p>
+  <img alt="Release Build" src="https://github.com/shuying-code/tv-guard/actions/workflows/release.yml/badge.svg">
+  <img alt="Rust" src="https://img.shields.io/badge/rust-1.92%2B-orange">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f6fed">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
+  <a href="https://github.com/shuying-code/tv-guard/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/shuying-code/tv-guard?display_name=tag"></a>
+</p>
+
+![TV Guard lokales Dashboard](assets/screenshot-dashboard.png)
+
+---
+
+## Warum tv-guard
+
+1. **Ganzkörpererkennung**: zuverlässig auch von hinten, seitlich oder in der Hocke.
+2. **Stufenweise Reaktion**: Sprachwarnung → Schonfrist → Pause/Blockierung → automatische Fortsetzung.
+3. **Datenschutz**: keine Aufzeichnung, keine Screenshots, keine Cloud.
+4. **Lokales Web-Dashboard**: Live-MJPEG, Polygon-Zonenkalibrierung und Steuerungstests.
+
+---
+
+## Funktionen
+
+- **YOLOv8n ONNX** (COCO-Klasse `person`).
+- **Polygon-Nahzone + Fußpunktprüfung** (4–8 Punkte).
+- **Zustandsautomat**: `Monitoring → Warning → Enforcing → Cooldown → Monitoring`.
+- **TV-/Box-Steuerung**: Android TV ADB, Roku ECP, HTTP-Webhook, Befehlsvorlagen (HDMI-CEC/IR).
+- **Blockiermodi**: Startbildschirm, Helligkeit Null oder Bild (`assets/block-screen.png`).
+- **Sprachhinweise**: asynchroner WAV-Cache via Windows SAPI.
+- **Hintergrundbetrieb & Wiederherstellung**: versteckter Anmelde-Autostart / Windows-Dienst, `runtime-state.json`.
+
+---
+
+## Tech-Stack & Architektur
+
+| Schicht | Technologien |
+|---|---|
+| Inferenz | `ort 2.0.0-rc.15` (ONNX Runtime + Windows `directml`), `models/yolov8n.onnx` |
+| Kamera | `nokhwa 0.10.11` (MSMF USB), `ffmpeg` (RTSP), Mock |
+| Bild / Web | `image 0.25`, `axum 0.8`, `async-stream 0.3`, `tokio 1.54`, `reqwest 0.12` |
+| Config / Logs | `serde`, `toml 0.9`, `clap 4.5`, `tracing` |
+| Windows | `windows-service 0.8.1`, `windows-sys 0.61` |
+| Container (opt.) | `Dockerfile` (Headless RTSP/Mock) |
+
+**Paralleler 6-Crate Cargo Workspace & DDD (4 Schichten)**
+
+```text
+tv-guard-app (Kompositionswurzel / Orchestrierung / CLI)
+      │
+      ├──► tvg-interfaces-web   (Schnittstellen: Axum HTTP / API / MJPEG)
+      ├──► tvg-infra-vision     (Infrastruktur: YOLOv8n ONNX / DirectML)
+      ├──► tvg-infra-camera     (Infrastruktur: MSMF / RTSP / Mock)
+      └──► tvg-infra-actuators  (Infrastruktur: ADB / Roku / HTTP / Command / SAPI / Dienst)
+                    │
+                    ▼
+              tvg-domain (Domäne: config / event / frame / geometry / policy / state / tracker / traits)
+```
+
+![Beispiel Blockbildschirm](assets/block-screen.png)
+
+---
+
+## Web-Konsole
+
+Standard `http://127.0.0.1:47831` (`assets/dashboard.html`). Bei Bindung an `0.0.0.0` ist `web.auth_token` Pflicht.
+
+---
+
+## Unterstützte Plattformen
+
+| Plattform | Status | Kamera | Sprache | Hintergrund | Hinweise |
+|---|---|---|---|---|---|
+| **Windows x64** | ✅ Getestet | MSMF USB / RTSP / Mock | SAPI | Autostart / Dienst | Empfohlen |
+| **macOS (arm64)** | ✅ CI-Build | RTSP / Mock | Nein | Nein | Benötigt `ffmpeg` |
+| **Linux x64** | ✅ CI-Build | RTSP / Mock | Nein | Nein | Benötigt `ffmpeg` |
+| **Docker** (opt.) | CI-Build | RTSP / Mock | Nein | Container | Nur Headless |
+
+---
+
+## Build
+
+Erfordert **Rust 1.92+** (`edition = "2024"`).
+
+```powershell
+# Windows
+cargo build --release
+```
+
+```bash
+# macOS (arm64, 13.4+)
+export MACOSX_DEPLOYMENT_TARGET=13.4
+export RUSTFLAGS="-C link-arg=-mmacosx-version-min=13.4"
+cargo build --release
+
+# Linux (Debian/Ubuntu)
+sudo apt-get update && sudo apt-get install -y build-essential pkg-config ffmpeg
+cargo build --release
+```
+
+---
+
+## Vorkompilierte Artefakte
+
+- **Releases**: <https://github.com/shuying-code/tv-guard/releases>
+- **Einheitlicher Workflow**: `.github/workflows/release.yml` (`Release Build`) — Auto-Inkrement `vXX.XX.XX`, parallele Builds Windows/macOS/Linux, GHCR-Image & `SHA256SUMS.txt`.
+
+```bash
+docker pull ghcr.io/shuying-code/tv-guard:latest
+docker run --rm -p 47831:47831 \
+  -v "$PWD/config.docker.toml:/data/config.toml:ro" \
+  ghcr.io/shuying-code/tv-guard:latest
+```
+
+---
+
+## Verwendung
+
+```powershell
+.\tv-guard.exe probe-camera --grab probe.png
+Copy-Item config.example.toml config.toml
+.\tv-guard.exe run --config config.toml
+```
+
+Hintergrund: `install-startup` (USB empfohlen) / `install-service` (RTSP als Administrator).
+
+---
+
+## Konfiguration & Daten
+
+Beispiel: `config.example.toml`. Umgebungsvariablen: `TV_GUARD_LOG`, `TV_GUARD_BENCH_IMAGE`, `LOCALAPPDATA`, `APPDATA`, `USERPROFILE`, `MACOSX_DEPLOYMENT_TARGET`, `RUSTFLAGS`, `CC`.
+
+| Plattform | Datenpfad |
+|---|---|
+| Windows | `%LOCALAPPDATA%\tv-guard` |
+| Linux / macOS | Absoluter Pfad in `[app].data_dir` |
+| Docker | `/data/config.toml` |
+
+---
+
+## API-Übersicht
+
+Standard `http://127.0.0.1:47831`. Mit `web.auth_token` ist `Authorization: Bearer <token>` erforderlich (`?token=<token>` für `/api/stream.mjpg`).
+
+- `GET /`, `/api/status`, `/api/config`, `/api/events?limit=50`, `/api/stream.mjpg`
+- `POST /api/arm`, `/api/disarm`, `/api/parent`, `/api/parent/clear`, `/api/zone`
+- `POST /api/test/voice`, `/api/test/pause`, `/api/test/block`, `/api/test/resume`
+
+Details: [docs/API.md](docs/API.md).
+
+---
+
+## Projektstruktur
+
+**6-Crate Cargo Workspace**:
+
+```text
+tv-guard/
+├─ crates/
+│  ├─ tvg-domain/
+│  ├─ tvg-infra-vision/
+│  ├─ tvg-infra-camera/
+│  ├─ tvg-infra-actuators/
+│  ├─ tvg-interfaces-web/
+│  └─ tv-guard-app/
+├─ models/                yolov8n.onnx (AGPL-3.0) & MODEL_LICENSE.md
+├─ assets/                dashboard.html, Screenshots, Blockbild
+├─ docs/
+├─ scripts/
+├─ .github/workflows/     release.yml
+├─ config.example.toml
+└─ Dockerfile
+```
+
+---
+
+## Verifizierung
+
+25 Unit-Tests unter Windows bestanden und vollständiger USB/MSMF-Ablauf geprüft. CI-Builds auf Windows, macOS und Linux erfolgreich.
+
+---
+
+## FAQ
+
+- **Erkennt es Kinder zuverlässig?** Nein, ein einzelnes RGB-Bild erlaubt keine sichere Altersschätzung; `any_person` ist empfohlen.
+- **Warum keine Gesichtserkennung?** Kinder drehen sich häufig weg oder schauen nach unten.
+- **Windows-Dienst sieht keine USB-Kamera**: Session-0-Einschränkung; `install-startup` nutzen.
+- **Kommerzielle Nutzung**: Code ist MIT; `models/yolov8n.onnx` ist AGPL-3.0.
+
+---
+
+## Feedback (Issues)
+
+<https://github.com/shuying-code/tv-guard/issues/new/choose> (siehe **[docs/FEEDBACK.md](docs/FEEDBACK.md)**).
+
+---
+
+## Update-Zusammenfassung
+
+- **Parallele 6-Crate-Architektur (v0.2.0)**, einheitlicher `.github/workflows/release.yml`, Leistungsoptimierungen, chinesische Zeilenkommentare im Rust-Code und READMEs in 10 Sprachen. Siehe [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Dokumentation
+
+| Datei | Beschreibung |
+|---|---|
+| [docs/DESIGN.md](docs/DESIGN.md) | Architektur |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Bereitstellung |
+| [docs/API.md](docs/API.md) | Web-API |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | Plattformen |
+| [docs/VERIFICATION.md](docs/VERIFICATION.md) | Verifizierung |
+| [docs/FEEDBACK.md](docs/FEEDBACK.md) | Feedback-Leitfaden |
+| [docs/RELEASE_NOTES_v0.1.1.md](docs/RELEASE_NOTES_v0.1.1.md) | Release Notes v0.1.1 |
+| [CHANGELOG.md](CHANGELOG.md) | Änderungsprotokoll |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Mitwirken |
+| [SECURITY.md](SECURITY.md) | Sicherheit |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Verhaltenskodex |
+| [models/MODEL_LICENSE.md](models/MODEL_LICENSE.md) | Modelllizenz |
+
+---
+
+## Lizenz
+
+Code: [MIT](LICENSE). Modell: `models/yolov8n.onnx` (Ultralytics YOLOv8n, AGPL-3.0), siehe [models/MODEL_LICENSE.md](models/MODEL_LICENSE.md).

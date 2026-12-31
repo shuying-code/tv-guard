@@ -1,292 +1,292 @@
 <!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>电视护眼守卫</title>
-<style>
-:root{--bg:#0d1117;--panel:#161b22;--panel2:#1f2630;--text:#e6edf3;--muted:#8b949e;--green:#3fb950;--red:#f85149;--yellow:#d29922;--blue:#58a6ff;--border:#30363d}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:"Microsoft YaHei",system-ui,sans-serif}
-header{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;background:#010409}
-h1{font-size:20px;margin:0}
-.sub{color:var(--muted);font-size:12px}
-main{max-width:1280px;margin:0 auto;padding:20px;display:grid;grid-template-columns:1.6fr 1fr;gap:18px}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
-.card h2{font-size:14px;margin:0 0 12px;color:var(--muted);font-weight:500;letter-spacing:.04em}
-.badges{display:flex;flex-wrap:wrap;gap:8px}
-.badge{padding:4px 10px;border-radius:20px;background:var(--panel2);font-size:12px;border:1px solid var(--border)}
-.badge.green{color:var(--green);border-color:#238636}.badge.red{color:var(--red);border-color:#da3633}.badge.yellow{color:var(--yellow)}
-.preview-wrap{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
-.preview-wrap img{width:100%;height:100%;object-fit:contain;display:block}
-#zoneCanvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
-.stat{background:var(--panel2);border-radius:10px;padding:10px}
-.stat .v{font-size:20px;font-weight:600}.stat .k{font-size:11px;color:var(--muted)}
-.buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-button{border:1px solid var(--border);background:var(--panel2);color:var(--text);padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px}
-button:hover{border-color:var(--blue)}button.primary{background:#1f6feb;border-color:#1f6feb}button.danger{background:#8b1e1e;border-color:#da3633}
-table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:7px 4px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}th{color:var(--muted);font-weight:500}
-#statusTable td{white-space:pre-line}
-.events{max-height:340px;overflow:auto}
-.muted{color:var(--muted)}.small{font-size:12px}
-@media(max-width:900px){main{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
-</style>
-</head>
-<body>
-<header>
-  <div><h1>电视护眼守卫</h1><div class="sub">本地运行 · 摄像头检测 · 语音提醒 · 电视联动</div></div>
-  <div style="margin-left:auto" class="badges" id="topBadges"></div>
-</header>
-<main>
-  <section>
-    <div class="card">
-      <h2>实时画面 / 近区标定</h2>
-      <div class="preview-wrap">
-        <img id="preview" alt="camera">
-        <canvas id="zoneCanvas" width="640" height="480"></canvas>
-      </div>
-      <div class="stats">
-        <div class="stat"><div class="v" id="people">0</div><div class="k">画面人数</div></div>
-        <div class="stat"><div class="v" id="targets">0</div><div class="k">近区目标</div></div>
-        <div class="stat"><div class="v" id="fps">0</div><div class="k">检测 FPS</div></div>
-        <div class="stat"><div class="v" id="inference">0</div><div class="k">推理 ms</div></div>
-      </div>
-      <div class="buttons">
-        <button class="primary" onclick="api('/api/arm',{method:'POST'})">布防</button>
-        <button onclick="api('/api/disarm',{method:'POST'})">撤防</button>
-        <button onclick="api('/api/parent',{method:'POST',body:JSON.stringify({minutes:30})})">家长模式 30 分钟</button>
-        <button onclick="api('/api/parent/clear',{method:'POST'})">退出家长模式</button>
-      </div>
-    </div>
-    <div class="card" style="margin-top:18px">
-      <h2>电视控制自检</h2>
-      <div class="buttons">
-        <button onclick="api('/api/test/voice',{method:'POST'})">测试语音</button>
-        <button onclick="api('/api/test/pause',{method:'POST'})">测试暂停</button>
-        <button onclick="api('/api/test/block',{method:'POST'})">测试遮挡</button>
-        <button onclick="api('/api/test/resume',{method:'POST'})">测试恢复</button>
-        <button class="primary" onclick="toggleZoneEdit()" id="editBtn">编辑近区</button>
-        <button class="primary" style="display:none" onclick="saveZone()" id="saveBtn">保存近区</button>
-        <button style="display:none" onclick="cancelZone()" id="cancelBtn">取消</button>
-      </div>
-      <p class="small muted" id="zoneHint">提示：编辑近区时，在画面上依次点击 4–8 个点围出电视前的危险区。</p>
-    </div>
-  </section>
-  <aside>
-    <div class="card">
-      <h2>运行状态</h2>
-      <table id="statusTable"></table>
-    </div>
-    <div class="card" style="margin-top:18px">
-      <h2>事件</h2>
-      <div class="events"><table id="eventTable"></table></div>
-    </div>
-  </aside>
-</main>
-<script>
-const $ = id => document.getElementById(id);
-let token = localStorage.getItem('tvGuardToken') || '';
-let zoneEdit = false, zonePoints = [], currentPolygon = [];
-let lastBadges = '', lastEventKey = '', lastPolygonKey = '', lastDrawKey = '';
+<html lang="zh-CN"> <!-- HTML 文档根元素 -->
+<head> <!-- 文档头部元数据 -->
+<meta charset="utf-8"> <!-- 页面元信息 -->
+<meta name="viewport" content="width=device-width,initial-scale=1"> <!-- 页面元信息 -->
+<title>电视护眼守卫</title> <!-- 页面标题 -->
+<style> <!-- 内联样式块 -->
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1f2630;--text:#e6edf3;--muted:#8b949e;--green:#3fb950;--red:#f85149;--yellow:#d29922;--blue:#58a6ff;--border:#30363d} /* CSS 样式定义 */
+*{box-sizing:border-box} /* CSS 样式定义 */
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Microsoft YaHei",system-ui,sans-serif} /* CSS 样式定义 */
+header{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;background:#010409} /* CSS 样式定义 */
+h1{font-size:20px;margin:0} /* CSS 样式定义 */
+.sub{color:var(--muted);font-size:12px} /* CSS 样式定义 */
+main{max-width:1280px;margin:0 auto;padding:20px;display:grid;grid-template-columns:1.6fr 1fr;gap:18px} /* CSS 样式定义 */
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px} /* CSS 样式定义 */
+.card h2{font-size:14px;margin:0 0 12px;color:var(--muted);font-weight:500;letter-spacing:.04em} /* CSS 样式定义 */
+.badges{display:flex;flex-wrap:wrap;gap:8px} /* CSS 样式定义 */
+.badge{padding:4px 10px;border-radius:20px;background:var(--panel2);font-size:12px;border:1px solid var(--border)} /* CSS 样式定义 */
+.badge.green{color:var(--green);border-color:#238636}.badge.red{color:var(--red);border-color:#da3633}.badge.yellow{color:var(--yellow)} /* CSS 样式定义 */
+.preview-wrap{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3} /* CSS 样式定义 */
+.preview-wrap img{width:100%;height:100%;object-fit:contain;display:block} /* CSS 样式定义 */
+#zoneCanvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair} /* CSS 样式定义 */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px} /* CSS 样式定义 */
+.stat{background:var(--panel2);border-radius:10px;padding:10px} /* CSS 样式定义 */
+.stat .v{font-size:20px;font-weight:600}.stat .k{font-size:11px;color:var(--muted)} /* CSS 样式定义 */
+.buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px} /* CSS 样式定义 */
+button{border:1px solid var(--border);background:var(--panel2);color:var(--text);padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px} /* CSS 样式定义 */
+button:hover{border-color:var(--blue)}button.primary{background:#1f6feb;border-color:#1f6feb}button.danger{background:#8b1e1e;border-color:#da3633} /* 设置样式属性 button */
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:7px 4px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}th{color:var(--muted);font-weight:500} /* CSS 样式定义 */
+#statusTable td{white-space:pre-line} /* CSS 样式定义 */
+.events{max-height:340px;overflow:auto} /* CSS 样式定义 */
+.muted{color:var(--muted)}.small{font-size:12px} /* CSS 样式定义 */
+@media(max-width:900px){main{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}} /* 响应式媒体查询 */
+</style> <!-- 闭合 style 标签 -->
+</head> <!-- 闭合 head 标签 -->
+<body> <!-- 页面主体内容 -->
+<header> <!-- 页面/区块头部 -->
+  <div><h1>电视护眼守卫</h1><div class="sub">本地运行 · 摄像头检测 · 语音提醒 · 电视联动</div></div> <!-- 布局容器 -->
+  <div style="margin-left:auto" class="badges" id="topBadges"></div> <!-- 布局容器 -->
+</header> <!-- 闭合 header 标签 -->
+<main> <!-- 主内容区域 -->
+  <section> <!-- 内容区块 -->
+    <div class="card"> <!-- 布局容器 -->
+      <h2>实时画面 / 近区标定</h2> <!-- 二级标题 -->
+      <div class="preview-wrap"> <!-- 布局容器 -->
+        <img id="preview" alt="camera"> <!-- 图片元素 -->
+        <canvas id="zoneCanvas" width="640" height="480"></canvas> <!-- 画布元素 -->
+      </div> <!-- 闭合 div 标签 -->
+      <div class="stats"> <!-- 布局容器 -->
+        <div class="stat"><div class="v" id="people">0</div><div class="k">画面人数</div></div> <!-- 布局容器 -->
+        <div class="stat"><div class="v" id="targets">0</div><div class="k">近区目标</div></div> <!-- 布局容器 -->
+        <div class="stat"><div class="v" id="fps">0</div><div class="k">检测 FPS</div></div> <!-- 布局容器 -->
+        <div class="stat"><div class="v" id="inference">0</div><div class="k">推理 ms</div></div> <!-- 布局容器 -->
+      </div> <!-- 闭合 div 标签 -->
+      <div class="buttons"> <!-- 布局容器 -->
+        <button class="primary" onclick="api('/api/arm',{method:'POST'})">布防</button> <!-- 操作按钮 -->
+        <button onclick="api('/api/disarm',{method:'POST'})">撤防</button> <!-- 操作按钮 -->
+        <button onclick="api('/api/parent',{method:'POST',body:JSON.stringify({minutes:30})})">家长模式 30 分钟</button> <!-- 操作按钮 -->
+        <button onclick="api('/api/parent/clear',{method:'POST'})">退出家长模式</button> <!-- 操作按钮 -->
+      </div> <!-- 闭合 div 标签 -->
+    </div> <!-- 闭合 div 标签 -->
+    <div class="card" style="margin-top:18px"> <!-- 布局容器 -->
+      <h2>电视控制自检</h2> <!-- 二级标题 -->
+      <div class="buttons"> <!-- 布局容器 -->
+        <button onclick="api('/api/test/voice',{method:'POST'})">测试语音</button> <!-- 操作按钮 -->
+        <button onclick="api('/api/test/pause',{method:'POST'})">测试暂停</button> <!-- 操作按钮 -->
+        <button onclick="api('/api/test/block',{method:'POST'})">测试遮挡</button> <!-- 操作按钮 -->
+        <button onclick="api('/api/test/resume',{method:'POST'})">测试恢复</button> <!-- 操作按钮 -->
+        <button class="primary" onclick="toggleZoneEdit()" id="editBtn">编辑近区</button> <!-- 操作按钮 -->
+        <button class="primary" style="display:none" onclick="saveZone()" id="saveBtn">保存近区</button> <!-- 操作按钮 -->
+        <button style="display:none" onclick="cancelZone()" id="cancelBtn">取消</button> <!-- 操作按钮 -->
+      </div> <!-- 闭合 div 标签 -->
+      <p class="small muted" id="zoneHint">提示：编辑近区时，在画面上依次点击 4–8 个点围出电视前的危险区。</p> <!-- 段落文本 -->
+    </div> <!-- 闭合 div 标签 -->
+  </section> <!-- 闭合 section 标签 -->
+  <aside> <!-- 侧边栏区域 -->
+    <div class="card"> <!-- 布局容器 -->
+      <h2>运行状态</h2> <!-- 二级标题 -->
+      <table id="statusTable"></table> <!-- 数据表格 -->
+    </div> <!-- 闭合 div 标签 -->
+    <div class="card" style="margin-top:18px"> <!-- 布局容器 -->
+      <h2>事件</h2> <!-- 二级标题 -->
+      <div class="events"><table id="eventTable"></table></div> <!-- 布局容器 -->
+    </div> <!-- 闭合 div 标签 -->
+  </aside> <!-- 闭合 aside 标签 -->
+</main> <!-- 闭合 main 标签 -->
+<script> <!-- 脚本块 -->
+const $ = id => document.getElementById(id); // 声明常量 $
+let token = localStorage.getItem('tvGuardToken') || ''; // 声明变量 token
+let zoneEdit = false, zonePoints = [], currentPolygon = []; // 声明变量 zoneEdit
+let lastBadges = '', lastEventKey = '', lastPolygonKey = '', lastDrawKey = ''; // 声明变量 lastBadges
 
-const stateNames = {monitoring:'监控中',warning:'语音提醒',enforcing:'已强制',cooldown:'冷却中',disarmed:'已撤防',parent_mode:'家长模式'};
-const statusRows = [
-  ['state','状态'], ['camera','摄像头'], ['detector','检测器'], ['uptime','运行时长'],
-  ['zone','近区'], ['tv','电视控制'], ['lastEvent','最近事件']
-];
+const stateNames = {monitoring:'监控中',warning:'语音提醒',enforcing:'已强制',cooldown:'冷却中',disarmed:'已撤防',parent_mode:'家长模式'}; // 声明常量 stateNames
+const statusRows = [ // 声明常量 statusRows
+  ['state','状态'], ['camera','摄像头'], ['detector','检测器'], ['uptime','运行时长'], // 执行语句
+  ['zone','近区'], ['tv','电视控制'], ['lastEvent','最近事件'] // 执行语句
+]; // 执行语句
 
-function authHeaders(extra={}) {
-  const headers = Object.assign({}, extra);
-  if (token) headers['Authorization'] = 'Bearer ' + token;
-  return headers;
-}
+function authHeaders(extra={}) { // 定义函数 authHeaders
+  const headers = Object.assign({}, extra); // 声明常量 headers
+  if (token) headers['Authorization'] = 'Bearer ' + token; // 条件判断
+  return headers; // 返回结果
+} // 结束代码块
 
-async function api(path, options={}) {
-  const headers = authHeaders(options.headers || {});
-  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-  const response = await fetch(path, Object.assign({}, options, {headers}));
-  if (response.status === 401) {
-    const value = prompt('请输入访问 Token（留空则重试）');
-    if (value !== null) {
-      token = value;
-      localStorage.setItem('tvGuardToken', token);
-      return api(path, options);
-    }
-  }
-  return response;
-}
+async function api(path, options={}) { // 定义函数 api
+  const headers = authHeaders(options.headers || {}); // 声明常量 headers
+  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json'; // 条件判断
+  const response = await fetch(path, Object.assign({}, options, {headers})); // 声明常量 response
+  if (response.status === 401) { // 条件判断
+    const value = prompt('请输入访问 Token（留空则重试）'); // 声明常量 value
+    if (value !== null) { // 条件判断
+      token = value; // 赋值 token
+      localStorage.setItem('tvGuardToken', token); // 执行语句
+      return api(path, options); // 返回结果
+    } // 结束代码块
+  } // 结束代码块
+  return response; // 返回结果
+} // 结束代码块
 
-function tone(ok, text) { return `<span class="badge ${ok?'green':'red'}">${text}</span>`; }
-function setText(id, value) {
-  const element = $(id);
-  if (element && element.textContent !== value) element.textContent = value;
-}
+function tone(ok, text) { return `<span class="badge ${ok?'green':'red'}">${text}</span>`; } // 定义函数 tone
+function setText(id, value) { // 定义函数 setText
+  const element = $(id); // 声明常量 element
+  if (element && element.textContent !== value) element.textContent = value; // 条件判断
+} // 结束代码块
 
-function buildStatusTable() {
-  $('statusTable').innerHTML = statusRows
-    .map(([id, label]) => `<tr><th style="width:82px">${label}</th><td id="status-${id}"></td></tr>`)
-    .join('');
-}
+function buildStatusTable() { // 定义函数 buildStatusTable
+  $('statusTable').innerHTML = statusRows // 赋值 $('statusTable').inne...
+    .map(([id, label]) => `<tr><th style="width:82px">${label}</th><td id="status-${id}"></td></tr>`) // 执行语句
+    .join(''); // 执行语句
+} // 结束代码块
 
-function updateBadges(s) {
-  const stateText = stateNames[s.state] || s.state;
-  const html = [
-    `<span class="badge ${s.armed?'green':'yellow'}">${s.armed?'已布防':'已撤防'}</span>`,
-    `<span class="badge ${s.state==='enforcing'?'red':(s.state==='warning'?'yellow':'green')}">${stateText}</span>`,
-    tone(s.camera_ok, s.camera_ok?'摄像头正常':'摄像头异常'),
-    tone(s.detector_ok, s.detector_ok?'模型正常':'模型异常'),
-    s.parent_mode?'<span class="badge yellow">家长模式</span>':''
-  ].join('');
-  if (html !== lastBadges) {
-    $('topBadges').innerHTML = html;
-    lastBadges = html;
-  }
-}
+function updateBadges(s) { // 定义函数 updateBadges
+  const stateText = stateNames[s.state] || s.state; // 声明常量 stateText
+  const html = [ // 声明常量 html
+    `<span class="badge ${s.armed?'green':'yellow'}">${s.armed?'已布防':'已撤防'}</span>`, // 执行语句
+    `<span class="badge ${s.state==='enforcing'?'red':(s.state==='warning'?'yellow':'green')}">${stateText}</span>`, // 执行语句
+    tone(s.camera_ok, s.camera_ok?'摄像头正常':'摄像头异常'), // 调用 tone
+    tone(s.detector_ok, s.detector_ok?'模型正常':'模型异常'), // 调用 tone
+    s.parent_mode?'<span class="badge yellow">家长模式</span>':'' // 执行语句
+  ].join(''); // 执行语句
+  if (html !== lastBadges) { // 条件判断
+    $('topBadges').innerHTML = html; // 赋值 $('topBadges').innerHTML
+    lastBadges = html; // 赋值 lastBadges
+  } // 结束代码块
+} // 结束代码块
 
-function updateStatus(s) {
-  const stateText = stateNames[s.state] || s.state;
-  setText('status-state', stateText);
-  setText('status-camera', s.camera || '');
-  setText('status-detector', s.detector || '');
-  setText('status-uptime', formatUptime(s.uptime_s));
-  setText('status-zone', s.zone_configured ? '已标定' : '未标定');
-  setText('status-tv', s.tv.length ? s.tv.map(t => `${t.name}: ${t.healthy?'正常':'异常'}`).join('\n') : '未配置');
-  setText('status-lastEvent', s.last_event || '—');
-}
+function updateStatus(s) { // 定义函数 updateStatus
+  const stateText = stateNames[s.state] || s.state; // 声明常量 stateText
+  setText('status-state', stateText); // 调用 setText
+  setText('status-camera', s.camera || ''); // 调用 setText
+  setText('status-detector', s.detector || ''); // 调用 setText
+  setText('status-uptime', formatUptime(s.uptime_s)); // 调用 setText
+  setText('status-zone', s.zone_configured ? '已标定' : '未标定'); // 调用 setText
+  setText('status-tv', s.tv.length ? s.tv.map(t => `${t.name}: ${t.healthy?'正常':'异常'}`).join('\n') : '未配置'); // 调用 setText
+  setText('status-lastEvent', s.last_event || '—'); // 调用 setText
+} // 结束代码块
 
-async function refresh() {
-  if (document.hidden) return;
-  try {
-    const response = await api('/api/status');
-    if (!response.ok) return;
-    const s = await response.json();
-    setText('people', String(s.people));
-    setText('targets', String(s.targets_in_zone));
-    setText('fps', (s.fps||0).toFixed(1));
-    setText('inference', (s.inference_ms||0).toFixed(0));
-    updateBadges(s);
-    updateStatus(s);
-    const polygonKey = JSON.stringify(s.zone_polygon || []);
-    if (!zoneEdit && polygonKey !== lastPolygonKey) {
-      currentPolygon = s.zone_polygon || [];
-      lastPolygonKey = polygonKey;
-      drawZone();
-    }
-  } catch(e) {}
-}
+async function refresh() { // 定义函数 refresh
+  if (document.hidden) return; // 条件判断
+  try { // 异常捕获块
+    const response = await api('/api/status'); // 声明常量 response
+    if (!response.ok) return; // 条件判断
+    const s = await response.json(); // 声明常量 s
+    setText('people', String(s.people)); // 调用 setText
+    setText('targets', String(s.targets_in_zone)); // 调用 setText
+    setText('fps', (s.fps||0).toFixed(1)); // 调用 setText
+    setText('inference', (s.inference_ms||0).toFixed(0)); // 调用 setText
+    updateBadges(s); // 调用 updateBadges
+    updateStatus(s); // 调用 updateStatus
+    const polygonKey = JSON.stringify(s.zone_polygon || []); // 声明常量 polygonKey
+    if (!zoneEdit && polygonKey !== lastPolygonKey) { // 条件判断
+      currentPolygon = s.zone_polygon || []; // 赋值 currentPolygon
+      lastPolygonKey = polygonKey; // 赋值 lastPolygonKey
+      drawZone(); // 调用 drawZone
+    } // 结束代码块
+  } catch(e) {} // 捕获并处理异常
+} // 结束代码块
 
-async function refreshEvents() {
-  if (document.hidden) return;
-  try {
-    const response = await api('/api/events?limit=30');
-    if (!response.ok) return;
-    const events = await response.json();
-    const newest = events.length ? events[events.length-1].id : 0;
-    const key = `${newest}:${events.length}`;
-    if (key === lastEventKey) return;
-    lastEventKey = key;
-    $('eventTable').innerHTML = events.slice().reverse().map(e =>
-      `<tr><td style="width:132px" class="muted">${e.timestamp}</td><td>${escapeHtml(e.message)}</td></tr>`
-    ).join('');
-  } catch(e) {}
-}
+async function refreshEvents() { // 定义函数 refreshEvents
+  if (document.hidden) return; // 条件判断
+  try { // 异常捕获块
+    const response = await api('/api/events?limit=30'); // 声明常量 response
+    if (!response.ok) return; // 条件判断
+    const events = await response.json(); // 声明常量 events
+    const newest = events.length ? events[events.length-1].id : 0; // 声明常量 newest
+    const key = `${newest}:${events.length}`; // 声明常量 key
+    if (key === lastEventKey) return; // 条件判断
+    lastEventKey = key; // 赋值 lastEventKey
+    $('eventTable').innerHTML = events.slice().reverse().map(e => // 赋值 $('eventTable').inner...
+      `<tr><td style="width:132px" class="muted">${e.timestamp}</td><td>${escapeHtml(e.message)}</td></tr>` // 执行语句
+    ).join(''); // 执行语句
+  } catch(e) {} // 捕获并处理异常
+} // 结束代码块
 
-function escapeHtml(s) { return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function formatUptime(s) { const h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return `${h}小时${m}分`; }
+function escapeHtml(s) { return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); } // 定义函数 escapeHtml
+function formatUptime(s) { const h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return `${h}小时${m}分`; } // 定义函数 formatUptime
 
-function toggleZoneEdit() {
-  zoneEdit = true;
-  zonePoints = currentPolygon.map(p => [...p]);
-  $('editBtn').style.display = 'none';
-  $('saveBtn').style.display = 'inline-block';
-  $('cancelBtn').style.display = 'inline-block';
-  $('zoneHint').textContent = '点击画面添加顶点；至少 3 个点。';
-  lastDrawKey = '';
-  drawZone();
-}
+function toggleZoneEdit() { // 定义函数 toggleZoneEdit
+  zoneEdit = true; // 赋值 zoneEdit
+  zonePoints = currentPolygon.map(p => [...p]); // 赋值 zonePoints
+  $('editBtn').style.display = 'none'; // 赋值 $('editBtn').style.di...
+  $('saveBtn').style.display = 'inline-block'; // 赋值 $('saveBtn').style.di...
+  $('cancelBtn').style.display = 'inline-block'; // 赋值 $('cancelBtn').style....
+  $('zoneHint').textContent = '点击画面添加顶点；至少 3 个点。'; // 赋值 $('zoneHint').textCon...
+  lastDrawKey = ''; // 赋值 lastDrawKey
+  drawZone(); // 调用 drawZone
+} // 结束代码块
 
-function cancelZone() {
-  zoneEdit = false;
-  zonePoints = [];
-  $('editBtn').style.display = 'inline-block';
-  $('saveBtn').style.display = 'none';
-  $('cancelBtn').style.display = 'none';
-  lastDrawKey = '';
-  drawZone();
-}
+function cancelZone() { // 定义函数 cancelZone
+  zoneEdit = false; // 赋值 zoneEdit
+  zonePoints = []; // 赋值 zonePoints
+  $('editBtn').style.display = 'inline-block'; // 赋值 $('editBtn').style.di...
+  $('saveBtn').style.display = 'none'; // 赋值 $('saveBtn').style.di...
+  $('cancelBtn').style.display = 'none'; // 赋值 $('cancelBtn').style....
+  lastDrawKey = ''; // 赋值 lastDrawKey
+  drawZone(); // 调用 drawZone
+} // 结束代码块
 
-function saveZone() {
-  if (zonePoints.length < 3) { alert('至少需要 3 个点'); return; }
-  api('/api/zone',{method:'POST',body:JSON.stringify({polygon:zonePoints})}).then(response => {
-    if (response.ok) {
-      currentPolygon = zonePoints.map(p => [...p]);
-      lastPolygonKey = JSON.stringify(currentPolygon);
-      cancelZone();
-      refresh();
-    } else {
-      response.text().then(text => alert('保存失败: ' + text));
-    }
-  });
-}
+function saveZone() { // 定义函数 saveZone
+  if (zonePoints.length < 3) { alert('至少需要 3 个点'); return; } // 条件判断
+  api('/api/zone',{method:'POST',body:JSON.stringify({polygon:zonePoints})}).then(response => { // 调用 api
+    if (response.ok) { // 条件判断
+      currentPolygon = zonePoints.map(p => [...p]); // 赋值 currentPolygon
+      lastPolygonKey = JSON.stringify(currentPolygon); // 赋值 lastPolygonKey
+      cancelZone(); // 调用 cancelZone
+      refresh(); // 调用 refresh
+    } else { // 否则分支
+      response.text().then(text => alert('保存失败: ' + text)); // 执行语句
+    } // 结束代码块
+  }); // 结束代码块
+} // 结束代码块
 
-const canvas = $('zoneCanvas');
-canvas.addEventListener('click', event => {
-  if (!zoneEdit) return;
-  const rect = canvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left) / rect.width;
-  const y = (event.clientY - rect.top) / rect.height;
-  zonePoints.push([Math.min(1,Math.max(0,x)), Math.min(1,Math.max(0,y))]);
-  lastDrawKey = '';
-  drawZone();
-});
+const canvas = $('zoneCanvas'); // 声明常量 canvas
+canvas.addEventListener('click', event => { // 执行语句
+  if (!zoneEdit) return; // 条件判断
+  const rect = canvas.getBoundingClientRect(); // 声明常量 rect
+  const x = (event.clientX - rect.left) / rect.width; // 声明常量 x
+  const y = (event.clientY - rect.top) / rect.height; // 声明常量 y
+  zonePoints.push([Math.min(1,Math.max(0,x)), Math.min(1,Math.max(0,y))]); // 执行语句
+  lastDrawKey = ''; // 赋值 lastDrawKey
+  drawZone(); // 调用 drawZone
+}); // 结束代码块
 
-function drawZone() {
-  const polygon = zoneEdit ? zonePoints : currentPolygon;
-  const key = `${zoneEdit ? 'edit' : 'view'}:${JSON.stringify(polygon)}`;
-  if (key === lastDrawKey) return;
-  lastDrawKey = key;
-  const context = canvas.getContext('2d');
-  context.clearRect(0,0,canvas.width,canvas.height);
-  if (!polygon || polygon.length < 2) return;
-  context.lineWidth = 3;
-  context.strokeStyle = zoneEdit ? '#58a6ff' : '#3fb950';
-  context.beginPath();
-  polygon.forEach((point,i)=>{
-    const x = point[0] * canvas.width;
-    const y = point[1] * canvas.height;
-    if (i === 0) context.moveTo(x,y); else context.lineTo(x,y);
-  });
-  if (!zoneEdit) context.closePath();
-  context.stroke();
-  if (zoneEdit) {
-    context.fillStyle = '#58a6ff';
-    polygon.forEach(point => {
-      context.beginPath();
-      context.arc(point[0]*canvas.width, point[1]*canvas.height, 5, 0, Math.PI*2);
-      context.fill();
-    });
-  }
-}
+function drawZone() { // 定义函数 drawZone
+  const polygon = zoneEdit ? zonePoints : currentPolygon; // 声明常量 polygon
+  const key = `${zoneEdit ? 'edit' : 'view'}:${JSON.stringify(polygon)}`; // 声明常量 key
+  if (key === lastDrawKey) return; // 条件判断
+  lastDrawKey = key; // 赋值 lastDrawKey
+  const context = canvas.getContext('2d'); // 声明常量 context
+  context.clearRect(0,0,canvas.width,canvas.height); // 执行语句
+  if (!polygon || polygon.length < 2) return; // 条件判断
+  context.lineWidth = 3; // 赋值 context.lineWidth
+  context.strokeStyle = zoneEdit ? '#58a6ff' : '#3fb950'; // 赋值 context.strokeStyle
+  context.beginPath(); // 执行语句
+  polygon.forEach((point,i)=>{ // 执行语句
+    const x = point[0] * canvas.width; // 声明常量 x
+    const y = point[1] * canvas.height; // 声明常量 y
+    if (i === 0) context.moveTo(x,y); else context.lineTo(x,y); // 条件判断
+  }); // 结束代码块
+  if (!zoneEdit) context.closePath(); // 条件判断
+  context.stroke(); // 执行语句
+  if (zoneEdit) { // 条件判断
+    context.fillStyle = '#58a6ff'; // 赋值 context.fillStyle
+    polygon.forEach(point => { // 执行语句
+      context.beginPath(); // 执行语句
+      context.arc(point[0]*canvas.width, point[1]*canvas.height, 5, 0, Math.PI*2); // 执行语句
+      context.fill(); // 执行语句
+    }); // 结束代码块
+  } // 结束代码块
+} // 结束代码块
 
-function initPreview() {
-  const image = $('preview');
-  image.onerror = () => {
-    image.onerror = null;
-    setTimeout(initPreview, 1500);
-  };
-  image.src = '/api/stream.mjpg?t=' + Date.now() + (token ? ('&token=' + encodeURIComponent(token)) : '');
-}
+function initPreview() { // 定义函数 initPreview
+  const image = $('preview'); // 声明常量 image
+  image.onerror = () => { // 赋值 image.onerror
+    image.onerror = null; // 赋值 image.onerror
+    setTimeout(initPreview, 1500); // 调用 setTimeout
+  }; // 结束代码块
+  image.src = '/api/stream.mjpg?t=' + Date.now() + (token ? ('&token=' + encodeURIComponent(token)) : ''); // 赋值 image.src
+} // 结束代码块
 
-buildStatusTable();
-initPreview();
-refresh();
-refreshEvents();
-setInterval(() => { if (!document.hidden) refresh(); }, 1000);
-setInterval(() => { if (!document.hidden) refreshEvents(); }, 3000);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { refresh(); refreshEvents(); }
-});
-</script>
-</body>
-</html>
+buildStatusTable(); // 调用 buildStatusTable
+initPreview(); // 调用 initPreview
+refresh(); // 调用 refresh
+refreshEvents(); // 调用 refreshEvents
+setInterval(() => { if (!document.hidden) refresh(); }, 1000); // 调用 setInterval
+setInterval(() => { if (!document.hidden) refreshEvents(); }, 3000); // 调用 setInterval
+document.addEventListener('visibilitychange', () => { // 执行语句
+  if (!document.hidden) { refresh(); refreshEvents(); } // 条件判断
+}); // 结束代码块
+</script> <!-- 闭合 script 标签 -->
+</body> <!-- 闭合 body 标签 -->
+</html> <!-- 闭合 html 标签 -->
