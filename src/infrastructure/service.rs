@@ -77,7 +77,7 @@ fn run_service_impl(config_path: PathBuf) -> Result<()> {
         .worker_threads(2)
         .enable_all()
         .build()?;
-    let result = runtime.block_on(crate::app::run_with_shutdown(
+    let result = runtime.block_on(crate::application::app::run_with_shutdown(
         config_path,
         Some(shutdown_rx),
     ));

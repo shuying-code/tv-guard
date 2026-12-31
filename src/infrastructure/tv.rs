@@ -1,4 +1,4 @@
-use crate::config::{TvConfig, TvTargetConfig};
+use crate::infrastructure::config::{TvConfig, TvTargetConfig};
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use chrono::Local;

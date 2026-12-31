@@ -1,4 +1,4 @@
-use crate::config::VoiceConfig;
+use crate::infrastructure::config::VoiceConfig;
 use anyhow::{Context, Result};
 use rand::Rng;
 use sha2::{Digest, Sha256};
@@ -156,7 +156,7 @@ fn generate_sapi_wav(config: &VoiceConfig, text: &str, path: &Path) -> Result<()
     .stdout(std::process::Stdio::null())
     .stderr(std::process::Stdio::null());
     let mut child = cmd.spawn().context("启动 PowerShell/SAPI 失败")?;
-    crate::camera::assign_to_kill_on_close_job(&child);
+    crate::infrastructure::camera::assign_to_kill_on_close_job(&child);
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
         match child.try_wait().context("等待 PowerShell/SAPI 失败")? {
@@ -164,7 +164,10 @@ fn generate_sapi_wav(config: &VoiceConfig, text: &str, path: &Path) -> Result<()
             Some(status) => anyhow::bail!("PowerShell/SAPI 返回失败状态: {status}"),
             None if std::time::Instant::now() >= deadline => {
                 let _ = child.kill();
-                let _ = crate::camera::wait_child_bounded(&mut child, Duration::from_secs(2));
+                let _ = crate::infrastructure::camera::wait_child_bounded(
+                    &mut child,
+                    Duration::from_secs(2),
+                );
                 anyhow::bail!("PowerShell/SAPI 生成语音超时（已强制结束）");
             }
             None => std::thread::sleep(Duration::from_millis(50)),

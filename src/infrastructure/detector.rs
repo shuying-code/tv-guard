@@ -1,6 +1,6 @@
-use crate::camera::{Frame, MockDetectorScanner};
-use crate::config::{CameraBackend, DetectionConfig};
-use crate::geometry::{BBox, iou};
+use crate::domain::geometry::{BBox, iou};
+use crate::infrastructure::camera::{Frame, MockDetectorScanner};
+use crate::infrastructure::config::{CameraBackend, DetectionConfig};
 use anyhow::{Context, Result};
 use ort::session::Session;
 use ort::session::builder::GraphOptimizationLevel;
@@ -654,10 +654,10 @@ mod tests {
         if !path.exists() {
             return;
         }
-        let config = crate::config::DetectionConfig {
+        let config = crate::infrastructure::config::DetectionConfig {
             intra_threads: 2,
             execution_provider: "cpu".to_string(),
-            ..crate::config::DetectionConfig::default()
+            ..crate::infrastructure::config::DetectionConfig::default()
         };
         let mut detector = YoloV8Detector::new(&config, path).unwrap();
         let frame = test_frame(640, 480);
@@ -687,10 +687,10 @@ mod tests {
             })
             .unwrap_or_else(|| test_frame(640, 480));
         println!("benchmark frame: {}x{}", frame.width, frame.height);
-        let config = crate::config::DetectionConfig {
+        let config = crate::infrastructure::config::DetectionConfig {
             intra_threads: 4,
             execution_provider: "auto".to_string(),
-            ..crate::config::DetectionConfig::default()
+            ..crate::infrastructure::config::DetectionConfig::default()
         };
         let variants = [
             ("CPU", Provider::Cpu),

@@ -1,8 +1,8 @@
-use crate::audio::VoiceService;
-use crate::camera::Frame;
-use crate::config::Config;
-use crate::event::EventLog;
-use crate::tv::{AdapterHealth, TvManager};
+use crate::domain::event::EventLog;
+use crate::infrastructure::audio::VoiceService;
+use crate::infrastructure::camera::Frame;
+use crate::infrastructure::config::Config;
+use crate::infrastructure::tv::{AdapterHealth, TvManager};
 use parking_lot::{Condvar, Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -276,7 +276,7 @@ impl Drop for PreviewSubscription {
 }
 
 pub fn track_view(
-    track: &crate::tracker::TrackedBox,
+    track: &crate::domain::tracker::TrackedBox,
     in_zone: bool,
     estimated_height_cm: Option<f32>,
     distance_m: Option<f32>,

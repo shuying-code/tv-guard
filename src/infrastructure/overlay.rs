@@ -1,5 +1,5 @@
-use crate::camera::Frame;
-use crate::state::TrackView;
+use crate::domain::state::TrackView;
+use crate::infrastructure::camera::Frame;
 use anyhow::Result;
 use image::{Rgb, RgbImage};
 

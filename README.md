@@ -44,6 +44,17 @@
 
 儿童经常背对电视、侧坐、蹲在地上或低头玩玩具，人脸检测会大量漏检。TV Guard 的主链路是 **全人体检测**；只有人体框 + 近区几何关系参与触发。单张 RGB 画面无法可靠判断年龄，默认 `target_mode = "any_person"` 最稳；`child_height` / `child_ratio` 仅作为可选启发式，并明确标注误差与局限。
 
+## 目录结构（DDD 四层架构）
+
+```text
+src/
+├── interfaces/       # 接口层：本地 Web 控制台、HTTP API 与 MJPEG 预览 (web.rs)
+├── application/      # 应用层：检测流水线、策略执行与服务生命周期 (app.rs)
+├── domain/           # 领域层：几何、事件、状态、策略与目标轨迹 (geometry/event/state/policy/tracker)
+├── infrastructure/   # 基础设施层：配置、采集、ONNX 检测、语音、电视控制、叠加、单实例与 Windows 服务
+└── main.rs           # CLI 与服务入口
+```
+
 ## 工作流程
 
 ```text

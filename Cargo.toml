@@ -1,6 +1,6 @@
 [package]
 name = "tv-guard"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.92"
 description = "儿童看电视距离守护系统：摄像头检测 + 语音提醒 + 电视控制"
