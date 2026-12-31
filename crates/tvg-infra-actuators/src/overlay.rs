@@ -1,7 +1,7 @@
-use crate::domain::state::TrackView;
-use crate::infrastructure::camera::Frame;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use image::{Rgb, RgbImage};
+use tvg_domain::frame::Frame;
+use tvg_domain::state::TrackView;
 
 pub fn render_overlay(
     frame: &Frame,
@@ -16,7 +16,8 @@ pub fn render_overlay(
         let height = ((frame.height as f32 * scale).round() as u32).max(1);
         resize_frame(frame, width, height)
     } else {
-        frame.to_rgb_image()?
+        RgbImage::from_raw(frame.width, frame.height, frame.rgb.as_ref().clone())
+            .context("帧数据尺寸不匹配")?
     };
     let zone_color = if active {
         Rgb([255, 70, 70])

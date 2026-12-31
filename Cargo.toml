@@ -1,48 +1,63 @@
-[package]
-name = "tv-guard"
+[workspace]
+resolver = "2"
+members = [
+    "crates/tvg-domain",
+    "crates/tvg-infra-vision",
+    "crates/tvg-infra-camera",
+    "crates/tvg-infra-actuators",
+    "crates/tvg-interfaces-web",
+    "crates/tv-guard-app",
+]
+default-members = ["crates/tv-guard-app"]
+
+[workspace.package]
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.92"
-description = "儿童看电视距离守护系统：摄像头检测 + 语音提醒 + 电视控制"
 license = "MIT"
 repository = "https://github.com/shuying-code/tv-guard"
-homepage = "https://github.com/shuying-code/tv-guard#readme"
-readme = "README.md"
-keywords = ["child-safety", "computer-vision", "onnx", "yolov8", "smart-home"]
-categories = ["computer-vision", "multimedia", "home-automation"]
 
-[dependencies]
+[workspace.dependencies]
 anyhow = "1"
-async-stream = "0.3"
+thiserror = "2"
 async-trait = "0.1"
-axum = "0.8"
-bytes = "1"
-chrono = { version = "0.4", features = ["serde"] }
-clap = { version = "4.5", features = ["derive"] }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-ort = { version = "2.0.0-rc.15", features = ["download-binaries"] }
-parking_lot = "0.12"
-rand = "0.8"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
-thiserror = "2"
-tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "signal", "time", "process", "sync", "net", "fs", "io-util"] }
 toml = "0.9"
+bytes = "1"
+chrono = { version = "0.4", features = ["serde"] }
+parking_lot = "0.12"
+rand = "0.8"
+sha2 = "0.10"
 tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-
-[target.'cfg(windows)'.dependencies]
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "signal", "time", "process", "sync", "net", "fs", "io-util"] }
+axum = "0.8"
+async-stream = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+ort = { version = "2.0.0-rc.15", features = ["download-binaries"] }
+clap = { version = "4.5", features = ["derive"] }
 nokhwa = { version = "0.10.11", features = ["input-msmf"] }
-ort = { version = "2.0.0-rc.15", features = ["directml"] }
 windows-service = "0.8.1"
 windows-sys = { version = "0.61", features = ["Win32_Media_Audio", "Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release-fast]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true
+
 [profile.release]
 opt-level = 3
-lto = "fat"
+lto = "thin"
 codegen-units = 1
 strip = true
-

@@ -1,8 +1,8 @@
-use crate::domain::event::EventLog;
-use crate::infrastructure::audio::VoiceService;
-use crate::infrastructure::camera::Frame;
-use crate::infrastructure::config::Config;
-use crate::infrastructure::tv::{AdapterHealth, TvManager};
+use crate::config::Config;
+use crate::event::EventLog;
+use crate::frame::Frame;
+use crate::tracker::TrackedBox;
+use crate::traits::{AdapterHealth, TvController, VoiceNotifier};
 use parking_lot::{Condvar, Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -92,8 +92,8 @@ pub struct AppState {
     pub events: EventLog,
     pub armed: AtomicBool,
     pub enforcement_ok: AtomicBool,
-    pub tv: Arc<TvManager>,
-    pub voice: Arc<VoiceService>,
+    pub tv: Arc<dyn TvController>,
+    pub voice: Arc<dyn VoiceNotifier>,
     pub parent_until: RwLock<Option<Instant>>,
     pub runtime_state_path: PathBuf,
 }
@@ -102,8 +102,8 @@ impl AppState {
     pub fn new(
         config: Config,
         config_path: PathBuf,
-        tv: Arc<TvManager>,
-        voice: Arc<VoiceService>,
+        tv: Arc<dyn TvController>,
+        voice: Arc<dyn VoiceNotifier>,
     ) -> Arc<Self> {
         let data_dir = config.data_dir();
         let _ = std::fs::create_dir_all(&data_dir);
@@ -276,7 +276,7 @@ impl Drop for PreviewSubscription {
 }
 
 pub fn track_view(
-    track: &crate::domain::tracker::TrackedBox,
+    track: &TrackedBox,
     in_zone: bool,
     estimated_height_cm: Option<f32>,
     distance_m: Option<f32>,

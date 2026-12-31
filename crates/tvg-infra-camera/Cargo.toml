@@ -1,0 +1,16 @@
+[package]
+name = "tvg-infra-camera"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+tvg-domain = { path = "../tvg-domain" }
+anyhow.workspace = true
+image.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+nokhwa.workspace = true
+windows-sys.workspace = true

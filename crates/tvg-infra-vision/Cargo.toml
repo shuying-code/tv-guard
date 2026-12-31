@@ -1,0 +1,17 @@
+[package]
+name = "tvg-infra-vision"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+tvg-domain = { path = "../tvg-domain" }
+anyhow.workspace = true
+image.workspace = true
+ort.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+ort = { workspace = true, features = ["directml"] }

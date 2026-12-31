@@ -2243,29 +2243,87 @@ name = "tv-guard"
 version = "0.2.0"
 dependencies = [
  "anyhow",
- "async-stream",
- "async-trait",
- "axum",
- "bytes",
- "chrono",
  "clap",
- "image",
- "nokhwa",
- "ort",
  "parking_lot",
- "rand 0.8.8",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "thiserror",
  "tokio",
- "toml",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "tvg-domain",
+ "tvg-infra-actuators",
+ "tvg-infra-camera",
+ "tvg-infra-vision",
+ "tvg-interfaces-web",
+]
+
+[[package]]
+name = "tvg-domain"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "chrono",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+]
+
+[[package]]
+name = "tvg-infra-actuators"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "chrono",
+ "image",
+ "parking_lot",
+ "rand 0.8.8",
+ "reqwest",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "tvg-domain",
  "windows-service",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tvg-infra-camera"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "image",
+ "nokhwa",
+ "tvg-domain",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "tvg-infra-vision"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "image",
+ "ort",
+ "tracing",
+ "tvg-domain",
+]
+
+[[package]]
+name = "tvg-interfaces-web"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "async-stream",
+ "axum",
+ "bytes",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tvg-domain",
 ]
 
 [[package]]

@@ -1,10 +1,8 @@
-mod application;
-mod domain;
-mod infrastructure;
-mod interfaces;
+mod app;
 
-use application::app;
-use infrastructure::{camera, config, single_instance};
+use tvg_domain::config;
+use tvg_infra_actuators::single_instance;
+use tvg_infra_camera::camera;
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
@@ -79,7 +77,9 @@ async fn main() -> Result<()> {
         CliCommand::Service { config } => {
             #[cfg(windows)]
             {
-                infrastructure::service::run_service(config)
+                tvg_infra_actuators::service::run_service(config, |cfg, rx| {
+                    app::run_with_shutdown(cfg, Some(rx))
+                })
             }
             #[cfg(not(windows))]
             {
@@ -111,7 +111,7 @@ fn probe_camera(index: u32, grab: Option<PathBuf>) -> Result<()> {
         };
         let mut source = camera::create_camera(&config)?;
         let frame = source.next_frame()?;
-        let image = frame.to_rgb_image()?;
+        let image = camera::frame_to_rgb_image(&frame)?;
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }

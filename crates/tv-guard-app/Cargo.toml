@@ -1,0 +1,30 @@
+[package]
+name = "tv-guard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "儿童看电视距离守护系统：摄像头检测 + 语音提醒 + 电视控制"
+license.workspace = true
+repository.workspace = true
+homepage = "https://github.com/shuying-code/tv-guard#readme"
+readme = "../../README.md"
+keywords = ["child-safety", "computer-vision", "onnx", "yolov8", "smart-home"]
+categories = ["computer-vision", "multimedia", "home-automation"]
+
+[[bin]]
+name = "tv-guard"
+path = "src/main.rs"
+
+[dependencies]
+tvg-domain = { path = "../tvg-domain" }
+tvg-infra-vision = { path = "../tvg-infra-vision" }
+tvg-infra-camera = { path = "../tvg-infra-camera" }
+tvg-infra-actuators = { path = "../tvg-infra-actuators" }
+tvg-interfaces-web = { path = "../tvg-interfaces-web" }
+anyhow.workspace = true
+clap.workspace = true
+parking_lot.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true

@@ -1,22 +1,13 @@
-use crate::infrastructure::config::{TvConfig, TvTargetConfig};
+use tvg_domain::config::{TvConfig, TvTargetConfig};
+pub use tvg_domain::traits::{AdapterHealth, TvController};
 use anyhow::{Context, Result, bail};
 use async_trait::async_trait;
 use chrono::Local;
 use parking_lot::Mutex;
-use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tracing::{info, warn};
-
-#[derive(Debug, Clone, Serialize)]
-pub struct AdapterHealth {
-    pub name: String,
-    pub healthy: bool,
-    pub last_action: String,
-    pub last_error: String,
-    pub updated_at: String,
-}
 
 #[async_trait]
 pub trait TvAdapter: Send + Sync {
@@ -203,6 +194,33 @@ impl TvManager {
                 }
             }
         }
+    }
+}
+
+#[async_trait]
+impl TvController for TvManager {
+    fn is_empty(&self) -> bool {
+        self.is_empty()
+    }
+
+    fn health_snapshot(&self) -> Vec<AdapterHealth> {
+        self.health_snapshot()
+    }
+
+    async fn pause_all(&self) -> Vec<Result<()>> {
+        self.pause_all().await
+    }
+
+    async fn block_all(&self) -> Vec<Result<()>> {
+        self.block_all().await
+    }
+
+    async fn resume_all(&self) -> Vec<Result<()>> {
+        self.resume_all().await
+    }
+
+    async fn refresh_health(&self) {
+        self.refresh_health().await
     }
 }
 

@@ -1,16 +1,3 @@
-use crate::domain::geometry::{
-    GroundHomography, estimate_height_cm, point_in_polygon, zone_overlap_ratio,
-};
-use crate::domain::policy::{PolicyAction, PolicyEngine, PolicyState, PolicyTiming};
-use crate::domain::state::{AppState, PreviewJob, TrackView, track_view};
-use crate::domain::tracker::{TrackedBox, Tracker};
-use crate::infrastructure::audio::VoiceService;
-use crate::infrastructure::camera::{Frame, create_camera};
-use crate::infrastructure::config::{CameraBackend, Config, TargetMode};
-use crate::infrastructure::detector::{PersonDetector, create_detector};
-use crate::infrastructure::overlay::{encode_jpeg, render_overlay};
-use crate::infrastructure::tv::TvManager;
-use crate::interfaces::web;
 use anyhow::{Context, Result};
 use parking_lot::{Condvar, Mutex};
 use std::path::{Path, PathBuf};
@@ -20,6 +7,20 @@ use tokio::sync::watch;
 use tracing::{error, info, warn};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
+use tvg_domain::config::{CameraBackend, Config, TargetMode};
+use tvg_domain::frame::Frame;
+use tvg_domain::geometry::{
+    GroundHomography, estimate_height_cm, point_in_polygon, zone_overlap_ratio,
+};
+use tvg_domain::policy::{PolicyAction, PolicyEngine, PolicyState, PolicyTiming};
+use tvg_domain::state::{AppState, PreviewJob, TrackView, track_view};
+use tvg_domain::tracker::{TrackedBox, Tracker};
+use tvg_infra_actuators::audio::VoiceService;
+use tvg_infra_actuators::overlay::{encode_jpeg, render_overlay};
+use tvg_infra_actuators::tv::TvManager;
+use tvg_infra_camera::camera::create_camera;
+use tvg_infra_vision::detector::{PersonDetector, create_detector};
+use tvg_interfaces_web as web;
 
 const PREVIEW_MAX_WIDTH: u32 = 640;
 const PREVIEW_INTERVAL: Duration = Duration::from_millis(80);
@@ -230,7 +231,7 @@ impl LatestFrame {
 
 fn camera_loop(
     state: Arc<AppState>,
-    config: crate::infrastructure::config::CameraConfig,
+    config: tvg_domain::config::CameraConfig,
     latest: Arc<LatestFrame>,
 ) {
     let mut last_ok: Option<bool> = None;
@@ -290,7 +291,7 @@ fn camera_loop(
 
 fn detector_loop(
     state: Arc<AppState>,
-    config: crate::infrastructure::config::DetectionConfig,
+    config: tvg_domain::config::DetectionConfig,
     model_path: PathBuf,
     camera_backend: CameraBackend,
     latest: Arc<LatestFrame>,
@@ -394,7 +395,7 @@ fn detector_loop(
             inference_ms * 0.8 + detect_ms * 0.2
         };
 
-        let boxes: Vec<(crate::domain::geometry::BBox, f32)> =
+        let boxes: Vec<(tvg_domain::geometry::BBox, f32)> =
             detections.iter().map(|d| (d.bbox, d.score)).collect();
         let tracked = tracker.update(&boxes, now);
         let current_config = state.config();

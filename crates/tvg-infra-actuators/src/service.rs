@@ -3,16 +3,37 @@ use anyhow::Result;
 #[cfg(windows)]
 use std::ffi::OsString;
 #[cfg(windows)]
+use std::future::Future;
+#[cfg(windows)]
 use std::path::PathBuf;
 #[cfg(windows)]
+use std::pin::Pin;
+#[cfg(windows)]
 use std::time::Duration;
+
+#[cfg(windows)]
+type ServiceRunner = Box<
+    dyn FnOnce(
+            PathBuf,
+            tokio::sync::oneshot::Receiver<()>,
+        ) -> Pin<Box<dyn Future<Output = Result<()>> + Send>>
+        + Send,
+>;
+
+#[cfg(windows)]
+static SERVICE_RUNNER: parking_lot::Mutex<Option<ServiceRunner>> = parking_lot::Mutex::new(None);
 
 #[cfg(windows)]
 windows_service::define_windows_service!(ffi_service_main, tv_guard_service_main);
 
 #[cfg(windows)]
-pub fn run_service(default_config: PathBuf) -> Result<()> {
+pub fn run_service<F, Fut>(default_config: PathBuf, runner: F) -> Result<()>
+where
+    F: FnOnce(PathBuf, tokio::sync::oneshot::Receiver<()>) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<()>> + Send + 'static,
+{
     let _ = default_config;
+    *SERVICE_RUNNER.lock() = Some(Box::new(move |cfg, rx| Box::pin(runner(cfg, rx))));
     windows_service::service_dispatcher::start("TvGuard", ffi_service_main)
         .map_err(|error| anyhow::anyhow!("启动 Windows 服务失败: {error}"))?;
     Ok(())
@@ -77,10 +98,11 @@ fn run_service_impl(config_path: PathBuf) -> Result<()> {
         .worker_threads(2)
         .enable_all()
         .build()?;
-    let result = runtime.block_on(crate::application::app::run_with_shutdown(
-        config_path,
-        Some(shutdown_rx),
-    ));
+    let runner = SERVICE_RUNNER
+        .lock()
+        .take()
+        .ok_or_else(|| anyhow::anyhow!("未注册服务入口回调"))?;
+    let result = runtime.block_on(runner(config_path, shutdown_rx));
 
     let _ = status_handle.set_service_status(ServiceStatus {
         service_type: ServiceType::OWN_PROCESS,

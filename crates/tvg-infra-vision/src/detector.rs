@@ -1,6 +1,6 @@
-use crate::domain::geometry::{BBox, iou};
-use crate::infrastructure::camera::{Frame, MockDetectorScanner};
-use crate::infrastructure::config::{CameraBackend, DetectionConfig};
+use tvg_domain::geometry::{BBox, iou};
+use tvg_domain::frame::Frame;
+use tvg_domain::config::{CameraBackend, DetectionConfig};
 use anyhow::{Context, Result};
 use ort::session::Session;
 use ort::session::builder::GraphOptimizationLevel;
@@ -350,13 +350,43 @@ impl PersonDetector for YoloV8Detector {
 
 pub struct MockDetector;
 
+impl MockDetector {
+    fn scan(frame: &Frame) -> Vec<(BBox, f32)> {
+        let mut min_x = u32::MAX;
+        let mut min_y = u32::MAX;
+        let mut max_x = 0u32;
+        let mut max_y = 0u32;
+        let mut found = false;
+        let width = frame.width;
+        for (index, pixel) in frame.rgb.chunks_exact(3).enumerate() {
+            if pixel[0] > 220 && pixel[1] > 80 && pixel[1] < 220 && pixel[2] < 80 {
+                let x = index as u32 % width;
+                let y = index as u32 / width;
+                found = true;
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+            }
+        }
+        if found && max_x > min_x && max_y > min_y {
+            vec![(
+                BBox::new(min_x as f32, min_y as f32, max_x as f32, max_y as f32),
+                0.99,
+            )]
+        } else {
+            Vec::new()
+        }
+    }
+}
+
 impl PersonDetector for MockDetector {
     fn description(&self) -> String {
         "Mock 检测器（颜色块模拟人体）".to_string()
     }
 
     fn detect(&mut self, frame: &Frame) -> Result<Vec<Detection>> {
-        Ok(MockDetectorScanner::scan(frame)
+        Ok(Self::scan(frame)
             .into_iter()
             .map(|(bbox, score)| Detection { bbox, score })
             .collect())
@@ -654,10 +684,10 @@ mod tests {
         if !path.exists() {
             return;
         }
-        let config = crate::infrastructure::config::DetectionConfig {
+        let config = tvg_domain::config::DetectionConfig {
             intra_threads: 2,
             execution_provider: "cpu".to_string(),
-            ..crate::infrastructure::config::DetectionConfig::default()
+            ..tvg_domain::config::DetectionConfig::default()
         };
         let mut detector = YoloV8Detector::new(&config, path).unwrap();
         let frame = test_frame(640, 480);
@@ -687,10 +717,10 @@ mod tests {
             })
             .unwrap_or_else(|| test_frame(640, 480));
         println!("benchmark frame: {}x{}", frame.width, frame.height);
-        let config = crate::infrastructure::config::DetectionConfig {
+        let config = tvg_domain::config::DetectionConfig {
             intra_threads: 4,
             execution_provider: "auto".to_string(),
-            ..crate::infrastructure::config::DetectionConfig::default()
+            ..tvg_domain::config::DetectionConfig::default()
         };
         let variants = [
             ("CPU", Provider::Cpu),

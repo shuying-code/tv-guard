@@ -1,4 +1,5 @@
-use crate::infrastructure::config::VoiceConfig;
+use tvg_domain::config::VoiceConfig;
+use tvg_domain::traits::VoiceNotifier;
 use anyhow::{Context, Result};
 use rand::Rng;
 use sha2::{Digest, Sha256};
@@ -60,6 +61,20 @@ impl VoiceService {
 
     pub fn cache_dir(&self) -> &Path {
         &self.cache_dir
+    }
+}
+
+impl VoiceNotifier for VoiceService {
+    fn enabled(&self) -> bool {
+        self.enabled()
+    }
+
+    fn speak_random(&self) {
+        self.speak_random();
+    }
+
+    fn speak(&self, text: &str) {
+        self.speak(text);
     }
 }
 
@@ -128,6 +143,55 @@ fn ensure_voice_wav(config: &VoiceConfig, cache_dir: &Path, text: &str) -> Resul
 }
 
 #[cfg(windows)]
+fn assign_to_kill_on_close_job(child: &std::process::Child) {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+    use std::sync::OnceLock;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+    };
+
+    static JOB: OnceLock<Option<isize>> = OnceLock::new();
+    let job_handle = JOB.get_or_init(|| unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            return None;
+        }
+        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        let ok = SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &info as *const _ as *const c_void,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        );
+        if ok == 0 {
+            return None;
+        }
+        Some(job as isize)
+    });
+    if let Some(job) = *job_handle {
+        unsafe {
+            let _ = AssignProcessToJobObject(job as _, child.as_raw_handle() as _);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn wait_child_bounded(child: &mut std::process::Child, timeout: Duration) -> bool {
+    let deadline = std::time::Instant::now() + timeout;
+    while std::time::Instant::now() < deadline {
+        match child.try_wait() {
+            Ok(Some(_)) | Err(_) => return true,
+            Ok(None) => std::thread::sleep(Duration::from_millis(25)),
+        }
+    }
+    !matches!(child.try_wait(), Ok(None))
+}
+
+#[cfg(windows)]
 fn generate_sapi_wav(config: &VoiceConfig, text: &str, path: &Path) -> Result<()> {
     let escaped_text = text.replace('\'', "''");
     let escaped_voice = config.voice_name.replace('\'', "''");
@@ -156,7 +220,7 @@ fn generate_sapi_wav(config: &VoiceConfig, text: &str, path: &Path) -> Result<()
     .stdout(std::process::Stdio::null())
     .stderr(std::process::Stdio::null());
     let mut child = cmd.spawn().context("启动 PowerShell/SAPI 失败")?;
-    crate::infrastructure::camera::assign_to_kill_on_close_job(&child);
+    assign_to_kill_on_close_job(&child);
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
         match child.try_wait().context("等待 PowerShell/SAPI 失败")? {
@@ -164,10 +228,7 @@ fn generate_sapi_wav(config: &VoiceConfig, text: &str, path: &Path) -> Result<()
             Some(status) => anyhow::bail!("PowerShell/SAPI 返回失败状态: {status}"),
             None if std::time::Instant::now() >= deadline => {
                 let _ = child.kill();
-                let _ = crate::infrastructure::camera::wait_child_bounded(
-                    &mut child,
-                    Duration::from_secs(2),
-                );
+                let _ = wait_child_bounded(&mut child, Duration::from_secs(2));
                 anyhow::bail!("PowerShell/SAPI 生成语音超时（已强制结束）");
             }
             None => std::thread::sleep(Duration::from_millis(50)),

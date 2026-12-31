@@ -1,4 +1,5 @@
-use crate::infrastructure::config::{CameraBackend, CameraConfig};
+use tvg_domain::config::{CameraBackend, CameraConfig};
+pub use tvg_domain::frame::Frame;
 use anyhow::{Context, Result, bail};
 use std::io::{BufReader, Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -56,20 +57,9 @@ pub(crate) fn wait_child_bounded(child: &mut Child, timeout: Duration) -> bool {
     !matches!(child.try_wait(), Ok(None))
 }
 
-#[derive(Debug, Clone)]
-pub struct Frame {
-    pub width: u32,
-    pub height: u32,
-    pub rgb: Arc<Vec<u8>>,
-    pub seq: u64,
-    pub captured_at: Instant,
-}
-
-impl Frame {
-    pub fn to_rgb_image(&self) -> Result<image::RgbImage> {
-        image::RgbImage::from_raw(self.width, self.height, self.rgb.as_ref().clone())
-            .context("帧数据尺寸不匹配")
-    }
+pub fn frame_to_rgb_image(frame: &Frame) -> Result<image::RgbImage> {
+    image::RgbImage::from_raw(frame.width, frame.height, frame.rgb.as_ref().clone())
+        .context("帧数据尺寸不匹配")
 }
 
 pub trait CameraSource {
@@ -347,43 +337,6 @@ impl CameraSource for MockCamera {
             seq: self.seq,
             captured_at: Instant::now(),
         })
-    }
-}
-
-pub struct MockDetectorScanner;
-
-impl MockDetectorScanner {
-    pub fn scan(frame: &Frame) -> Vec<(crate::domain::geometry::BBox, f32)> {
-        let mut min_x = u32::MAX;
-        let mut min_y = u32::MAX;
-        let mut max_x = 0u32;
-        let mut max_y = 0u32;
-        let mut found = false;
-        let width = frame.width;
-        for (index, pixel) in frame.rgb.chunks_exact(3).enumerate() {
-            if pixel[0] > 220 && pixel[1] > 80 && pixel[1] < 220 && pixel[2] < 80 {
-                let x = index as u32 % width;
-                let y = index as u32 / width;
-                found = true;
-                min_x = min_x.min(x);
-                min_y = min_y.min(y);
-                max_x = max_x.max(x);
-                max_y = max_y.max(y);
-            }
-        }
-        if found && max_x > min_x && max_y > min_y {
-            vec![(
-                crate::domain::geometry::BBox::new(
-                    min_x as f32,
-                    min_y as f32,
-                    max_x as f32,
-                    max_y as f32,
-                ),
-                0.99,
-            )]
-        } else {
-            Vec::new()
-        }
     }
 }
 

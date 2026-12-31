@@ -1,4 +1,4 @@
-use crate::domain::geometry::{BBox, iou};
+use crate::geometry::{BBox, iou};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone)]

@@ -487,7 +487,7 @@ mod tests {
 
     #[test]
     fn example_config_parses() {
-        let raw = include_str!("../../config.example.toml");
+        let raw = include_str!("../../../config.example.toml");
         let config: Config = toml::from_str(raw).unwrap();
         config.validate().unwrap();
         assert_eq!(config.web.port, 47831);
