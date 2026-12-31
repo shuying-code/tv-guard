@@ -1,9 +1,60 @@
 use crate::config::{CameraBackend, CameraConfig};
 use anyhow::{Context, Result, bail};
-use std::io::{BufReader, Read};
-use std::process::{Child, Command, Stdio};
+use std::io::{BufReader, Read, Write};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+#[cfg(windows)]
+pub(crate) fn assign_to_kill_on_close_job(child: &Child) {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+    use std::sync::OnceLock;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+    };
+
+    static JOB: OnceLock<Option<isize>> = OnceLock::new();
+    let job_handle = JOB.get_or_init(|| unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            return None;
+        }
+        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        let ok = SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &info as *const _ as *const c_void,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        );
+        if ok == 0 {
+            return None;
+        }
+        Some(job as isize)
+    });
+    if let Some(job) = *job_handle {
+        unsafe {
+            let _ = AssignProcessToJobObject(job as _, child.as_raw_handle() as _);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn assign_to_kill_on_close_job(_child: &Child) {}
+
+pub(crate) fn wait_child_bounded(child: &mut Child, timeout: Duration) -> bool {
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        match child.try_wait() {
+            Ok(Some(_)) | Err(_) => return true,
+            Ok(None) => std::thread::sleep(Duration::from_millis(25)),
+        }
+    }
+    !matches!(child.try_wait(), Ok(None))
+}
 
 #[derive(Debug, Clone)]
 pub struct Frame {
@@ -113,6 +164,7 @@ impl CameraSource for MsmfCamera {
 
 pub struct RtspCamera {
     child: Child,
+    stdin: Option<ChildStdin>,
     reader: BufReader<std::process::ChildStdout>,
     width: u32,
     height: u32,
@@ -125,36 +177,46 @@ impl RtspCamera {
         if config.rtsp_url.trim().is_empty() {
             bail!("RTSP 地址为空");
         }
-        let mut child = Command::new(&config.ffmpeg_path)
-            .args([
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-rtsp_transport",
-                "tcp",
-                "-i",
-                &config.rtsp_url,
-                "-an",
-                "-vf",
-                &format!(
-                    "fps={},scale={}:{}",
-                    config.fps.max(1),
-                    config.width,
-                    config.height
-                ),
-                "-f",
-                "rawvideo",
-                "-pix_fmt",
-                "rgb24",
-                "pipe:1",
-            ])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+        let mut cmd = Command::new(&config.ffmpeg_path);
+        cmd.args([
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-rtsp_transport",
+            "tcp",
+            "-i",
+            &config.rtsp_url,
+            "-an",
+            "-vf",
+            &format!(
+                "fps={},scale={}:{}",
+                config.fps.max(1),
+                config.width,
+                config.height
+            ),
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "pipe:1",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let mut child = cmd
             .spawn()
             .with_context(|| format!("启动 ffmpeg 失败: {}", config.ffmpeg_path))?;
+        assign_to_kill_on_close_job(&child);
+        let stdin = child.stdin.take();
         let stdout = child.stdout.take().context("获取 ffmpeg stdout 失败")?;
         Ok(Self {
             child,
+            stdin,
             reader: BufReader::new(stdout),
             width: config.width,
             height: config.height,
@@ -188,8 +250,14 @@ impl CameraSource for RtspCamera {
 
 impl Drop for RtspCamera {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Some(mut stdin) = self.stdin.take() {
+            let _ = stdin.write_all(b"q\n");
+            let _ = stdin.flush();
+        }
+        if !wait_child_bounded(&mut self.child, Duration::from_secs(1)) {
+            let _ = self.child.kill();
+            let _ = wait_child_bounded(&mut self.child, Duration::from_secs(2));
+        }
     }
 }
 
@@ -352,5 +420,14 @@ mod tests {
         let frame = camera.next_frame().unwrap();
         assert_eq!(frame.width, 320);
         assert_eq!(frame.rgb.len(), 320 * 240 * 3);
+    }
+
+    #[test]
+    fn wait_child_bounded_returns_promptly_for_exited_child() {
+        #[cfg(windows)]
+        let mut child = Command::new("cmd").args(["/C", "exit 0"]).spawn().unwrap();
+        #[cfg(not(windows))]
+        let mut child = Command::new("true").spawn().unwrap();
+        assert!(wait_child_bounded(&mut child, Duration::from_secs(2)));
     }
 }
