@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "要附加产物的 Release tag（例如 v0.1.1）"
+        description: "要附加产物的 Release tag（例如 v0.2.0）"
         required: true
-        default: "v0.1.1"
+        default: "v0.2.0"
 
 permissions:
   contents: write
@@ -55,6 +55,7 @@ jobs:
   macos:
     name: macOS arm64
     runs-on: macos-latest
+    timeout-minutes: 45
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.4"
       RUSTFLAGS: "-C link-arg=-mmacosx-version-min=13.4"
