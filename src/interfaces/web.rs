@@ -1,4 +1,4 @@
-use crate::state::{AppState, PreviewSubscription};
+use crate::domain::state::{AppState, PreviewSubscription};
 use axum::{
     Json, Router,
     body::Body,
@@ -35,7 +35,7 @@ pub async fn serve(listener: tokio::net::TcpListener, state: Arc<AppState>) -> a
 }
 
 async fn index() -> Html<&'static str> {
-    Html(include_str!("../assets/dashboard.html"))
+    Html(include_str!("../../assets/dashboard.html"))
 }
 
 #[derive(Deserialize)]

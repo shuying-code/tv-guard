@@ -1,4 +1,4 @@
-use crate::config::{CameraBackend, CameraConfig};
+use crate::infrastructure::config::{CameraBackend, CameraConfig};
 use anyhow::{Context, Result, bail};
 use std::io::{BufReader, Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -353,7 +353,7 @@ impl CameraSource for MockCamera {
 pub struct MockDetectorScanner;
 
 impl MockDetectorScanner {
-    pub fn scan(frame: &Frame) -> Vec<(crate::geometry::BBox, f32)> {
+    pub fn scan(frame: &Frame) -> Vec<(crate::domain::geometry::BBox, f32)> {
         let mut min_x = u32::MAX;
         let mut min_y = u32::MAX;
         let mut max_x = 0u32;
@@ -373,7 +373,12 @@ impl MockDetectorScanner {
         }
         if found && max_x > min_x && max_y > min_y {
             vec![(
-                crate::geometry::BBox::new(min_x as f32, min_y as f32, max_x as f32, max_y as f32),
+                crate::domain::geometry::BBox::new(
+                    min_x as f32,
+                    min_y as f32,
+                    max_x as f32,
+                    max_y as f32,
+                ),
                 0.99,
             )]
         } else {

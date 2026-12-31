@@ -1,18 +1,10 @@
-mod app;
-mod audio;
-mod camera;
-mod config;
-mod detector;
-mod event;
-mod geometry;
-mod overlay;
-mod policy;
-mod service;
-mod single_instance;
-mod state;
-mod tracker;
-mod tv;
-mod web;
+mod application;
+mod domain;
+mod infrastructure;
+mod interfaces;
+
+use application::app;
+use infrastructure::{camera, config, single_instance};
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};
@@ -87,7 +79,7 @@ async fn main() -> Result<()> {
         CliCommand::Service { config } => {
             #[cfg(windows)]
             {
-                service::run_service(config)
+                infrastructure::service::run_service(config)
             }
             #[cfg(not(windows))]
             {
