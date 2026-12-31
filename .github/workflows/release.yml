@@ -1,0 +1,236 @@
+name: Release Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9][0-9].[0-9][0-9].[0-9][0-9]'
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - name: Resolve release tag (auto-increment)
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "::notice::使用推送的 release tag: ${GITHUB_REF_NAME}"
+            exit 0
+          fi
+          REPO_LOWER="${GITHUB_REPOSITORY,,}"
+          tags="$(
+            {
+              gh api "repos/${GITHUB_REPOSITORY}/tags?per_page=100" \
+                --jq '.[].name' 2>/dev/null || true
+              ghcr_token="$(
+                curl -fsS -u "${GITHUB_ACTOR}:${GH_TOKEN}" \
+                  "https://ghcr.io/token?scope=repository:${REPO_LOWER}:pull" \
+                  2>/dev/null | jq -r '.token // empty' 2>/dev/null || true
+              )"
+              if [ -n "${ghcr_token:-}" ]; then
+                curl -fsS \
+                  -H "Authorization: Bearer ${ghcr_token}" \
+                  "https://ghcr.io/v2/${REPO_LOWER}/tags/list" \
+                  2>/dev/null | jq -r '.tags[]? // empty' 2>/dev/null || true
+              fi
+            } | grep -E '^v[0-9]{2}\.[0-9]{2}\.[0-9]{2}$' | sort -uV || true
+          )"
+          latest="$(printf '%s\n' "${tags}" | sed '/^$/d' | sort -uV | tail -1 || true)"
+          if [ -z "${latest:-}" ]; then
+            next="v00.00.01"
+          else
+            ver="${latest#v}"
+            major="${ver%%.*}"
+            rest="${ver#*.}"
+            minor="${rest%%.*}"
+            patch="${rest#*.}"
+            m=$((10#$major)); n=$((10#$minor)); p=$((10#$patch))
+            p=$((p + 1))
+            if [ "$p" -ge 10 ]; then p=0; n=$((n + 1)); fi
+            if [ "$n" -ge 10 ]; then n=0; m=$((m + 1)); fi
+            next="v$(printf '%02d.%02d.%02d' "$m" "$n" "$p")"
+          fi
+          echo "tag=${next}" >> "$GITHUB_OUTPUT"
+          echo "::notice::自动生成 release tag: ${next}（上次打包版本: ${latest:-无}）"
+
+  windows:
+    name: Windows x64
+    needs: [version]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_TAG -replace '^v', ''
+          $dist = "dist/tv-guard-v$version-win64"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          Copy-Item target/release/tv-guard.exe $dist/
+          if (Test-Path target/release/DirectML.dll) {
+            Copy-Item target/release/DirectML.dll $dist/
+          }
+          Copy-Item -Recurse models $dist/models
+          Copy-Item -Recurse docs $dist/docs
+          Copy-Item -Recurse assets $dist/assets
+          Copy-Item -Recurse scripts $dist/scripts
+          Copy-Item config.example.toml $dist/
+          Copy-Item README.md $dist/
+          Copy-Item LICENSE $dist/
+          $zip = "dist/tv-guard-v$version-win64.zip"
+          Compress-Archive -Path $dist -DestinationPath $zip -Force
+          Get-FileHash $zip -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tv-guard-windows-x64
+          path: dist/tv-guard-v*-win64.zip
+
+  macos:
+    name: macOS arm64
+    needs: [version]
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.4"
+      RUSTFLAGS: "-C link-arg=-mmacosx-version-min=13.4"
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release
+      - name: Package
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          root="dist/tv-guard-v${version}-macos-arm64"
+          mkdir -p "$root"
+          cp target/release/tv-guard "$root/tv-guard"
+          chmod +x "$root/tv-guard"
+          cp -R models docs assets scripts "$root/"
+          cp config.example.toml README.md LICENSE "$root/"
+          tar -czf "dist/tv-guard-v${version}-macos-arm64.tar.gz" -C dist "tv-guard-v${version}-macos-arm64"
+          shasum -a 256 "dist/tv-guard-v${version}-macos-arm64.tar.gz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tv-guard-macos-arm64
+          path: dist/tv-guard-v*-macos-arm64.tar.gz
+
+  linux:
+    name: Linux x64
+    needs: [version]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config ffmpeg
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release
+      - name: Package
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          root="dist/tv-guard-v${version}-linux-x64"
+          mkdir -p "$root"
+          cp target/release/tv-guard "$root/tv-guard"
+          chmod +x "$root/tv-guard"
+          cp -R models docs assets scripts "$root/"
+          cp config.example.toml README.md LICENSE "$root/"
+          tar -czf "dist/tv-guard-v${version}-linux-x64.tar.gz" -C dist "tv-guard-v${version}-linux-x64"
+          sha256sum "dist/tv-guard-v${version}-linux-x64.tar.gz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tv-guard-linux-x64
+          path: dist/tv-guard-v*-linux-x64.tar.gz
+
+  docker:
+    needs: [version]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ needs.version.outputs.tag }}
+            type=raw,value=latest
+          labels: |
+            org.opencontainers.image.title=tv-guard
+            org.opencontainers.image.description=Headless RTSP/Mock child TV distance guard (Rust + YOLOv8n)
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  release:
+    needs: [version, windows, macos, linux, docker]
+    if: >-
+      ${{ !cancelled()
+        && needs.version.result == 'success'
+        && needs.windows.result == 'success'
+        && needs.linux.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Warn if macOS build did not succeed
+        if: needs.macos.result != 'success'
+        run: |
+          echo "::warning::macOS 构建未成功（状态: ${{ needs.macos.result }}），本次 Release 暂不含 macOS 产物"
+      - uses: actions/download-artifact@v8
+        with:
+          path: assets
+          merge-multiple: true
+          pattern: tv-guard-*
+      - name: Generate checksums
+        run: |
+          cd assets
+          find . -type f ! -path '*/SHA256SUMS.txt' | sort | xargs sha256sum > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: ${{ needs.version.outputs.tag }}
+          generate_release_notes: true
+          files: assets/*
