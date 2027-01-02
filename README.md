@@ -44,6 +44,23 @@
 
 ---
 
+<details>
+  <summary><kbd>📑 目录导航 / Table of Contents</kbd></summary>
+  <ul>
+  <li><a href="#-核心亮点">核心亮点</a></li>
+  <li><a href="#-界面预览">界面预览</a></li>
+  <li><a href="#-架构设计">架构设计</a></li>
+  <li><a href="#-支持的平台与产物">平台与下载</a></li>
+  <li><a href="#-快速开始">快速开始</a></li>
+  <li><a href="#-配置与-api">配置与 API</a></li>
+  <li><a href="#-常见问题">FAQ</a></li>
+  <li><a href="#-参与贡献与反馈">反馈</a></li>
+  <li><a href="#contributors-trends">贡献者与趋势</a></li>
+  </ul>
+</details>
+
+---
+
 > [!TIP]
 > **隐私优先 · 零云端上传**  
 > 无账号、无订阅、无遥测、无云端上传。默认只监听 `127.0.0.1:47831`，视频帧只在内存中处理，不做人脸识别、不建立身份档案。
@@ -387,6 +404,30 @@ Windows 服务运行在 Session 0，部分 USB 摄像头无法跨会话访问；
 欢迎前往 [GitHub Issues](https://github.com/shuying-code/tv-guard/issues/new/choose) 反馈问题，提交前请先阅读 [使用反馈指南](docs/FEEDBACK.md)。
 
 - 📜 [更新日志](CHANGELOG.md) · 🤝 [贡献指南](CONTRIBUTING.md) · 🔐 [安全政策](SECURITY.md) · ⚖️ [行为准则](CODE_OF_CONDUCT.md) · 📄 [MIT License](LICENSE)
+
+---
+
+<a id="contributors-trends"></a>
+
+## 👥 贡献者与趋势
+
+<a href="https://github.com/shuying-code/tv-guard/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=shuying-code/tv-guard" alt="Contributors" />
+</a>
+
+<br /><br />
+
+<details>
+  <summary><kbd>📈 Star History</kbd></summary>
+  <br />
+  <a href="https://star-history.com/#shuying-code/tv-guard&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date&theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" />
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" width="100%" />
+    </picture>
+  </a>
+</details>
 
 <div align="center">
   <br />
