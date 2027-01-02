@@ -1,92 +1,135 @@
-# TV Guard (Guardião de Distância da TV para Crianças)
+<a id="readme-top"></a>
 
-<p align="center">🌐 <b>语言 / Language</b>：<a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt-BR.md">Português</a></p>
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg" />
+    <img alt="TV Guard — protetor visual infantil" src="assets/banner-dark.svg" width="100%" />
+  </picture>
 
-**Sistema local-first de proteção da distância das crianças em relação à TV.** Usa uma câmera para detectar pessoas que entram na zona próxima da TV, emite primeiro um aviso de voz; após o período de tolerância, pausa e bloqueia a tela, retomando automaticamente quando o local fica livre.
+  <h1>TV Guard</h1>
 
-> Sem conta, sem assinatura, sem telemetria e sem nuvem. Escuta apenas em `127.0.0.1:47831` por padrão e processa os quadros somente em memória.
+  <p><b>Guardião local de distância da TV para crianças · detecção de corpo inteiro YOLOv8n ONNX</b><br />
+  Emite primeiro um lembrete de voz ao entrar na zona próxima; se a criança não se afastar após o período de carência, pausa e bloqueia a TV e retoma a reprodução automaticamente ao sair.</p>
 
-<p>
-  <img alt="Release Build" src="https://github.com/shuying-code/tv-guard/actions/workflows/release.yml/badge.svg">
-  <img alt="Rust" src="https://img.shields.io/badge/rust-1.92%2B-orange">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f6fed">
-  <img alt="License" src="https://img.shields.io/badge/license-MIT-green">
-  <a href="https://github.com/shuying-code/tv-guard/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/shuying-code/tv-guard?display_name=tag"></a>
-</p>
+  <p>🌐 <b>Language</b>: <a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt-BR.md">Português</a></p>
 
-![Painel local TV Guard](assets/screenshot-dashboard.png)
+  <p>
+    <a href="https://github.com/shuying-code/tv-guard/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shuying-code/tv-guard/actions/workflows/ci.yml/badge.svg"></a>
+    <a href="https://github.com/shuying-code/tv-guard/actions/workflows/release.yml"><img alt="Release Build" src="https://github.com/shuying-code/tv-guard/actions/workflows/release.yml/badge.svg"></a>
+    <a href="https://github.com/shuying-code/tv-guard/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/shuying-code/tv-guard?style=flat-square&display_name=tag&color=2f6fed"></a>
+    <img alt="Rust" src="https://img.shields.io/badge/Rust-1.92%2B-orange?style=flat-square&logo=rust&logoColor=white">
+    <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-2f6fed?style=flat-square">
+    <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square"></a>
+  </p>
+
+  <p>
+    <a href="#highlights"><b>Destaques</b></a> ·
+    <a href="#preview"><b>Prévia</b></a> ·
+    <a href="#architecture"><b>Arquitetura</b></a> ·
+    <a href="#platforms"><b>Plataformas e downloads</b></a> ·
+    <a href="#quick-start"><b>Início rápido</b></a> ·
+    <a href="#config"><b>Config e API</b></a> ·
+    <a href="#faq"><b>FAQ</b></a> ·
+    <a href="#community"><b>Feedback</b></a>
+  </p>
+
+  <p>
+    <a href="https://github.com/shuying-code/tv-guard/releases/latest">📥 Baixar versão mais recente</a> ·
+    <a href="https://github.com/shuying-code/tv-guard/issues/new/choose">🐛 Abrir Issue</a> ·
+    <a href="docs/DEPLOYMENT.md">📖 Guia de implantação</a> ·
+    <a href="CHANGELOG.md">📜 Changelog</a>
+  </p>
+</div>
 
 ---
 
-## Por que escolher o tv-guard
-
-1. **Detecção de corpo inteiro**: funciona de costas, de lado ou agachado.
-2. **Reação gradual**: aviso de voz → tolerância → pausa/bloqueio → retomada automática.
-3. **Privacidade total**: sem gravação, sem capturas e sem envio para a nuvem.
-4. **Painel Web local**: MJPEG ao vivo, calibração de polígono e testes de controle da TV.
+> [!TIP]
+> **Privacidade em primeiro lugar · Zero envio para a nuvem**  
+> Sem contas, sem assinaturas, sem telemetria e sem uploads na nuvem. Por padrão escuta apenas em `127.0.0.1:47831`. Os quadros são processados somente na memória — sem reconhecimento facial nem perfis de identidade.
 
 ---
 
-## Funcionalidades
+<a id="highlights"></a>
+## ✨ Destaques
 
-- **YOLOv8n ONNX** (classe COCO `person`).
-- **Zona próxima poligonal + ponto dos pés** (4–8 pontos).
-- **Máquina de estados**: `Monitoring → Warning → Enforcing → Cooldown → Monitoring`.
-- **Controle de TV/box**: Android TV ADB, Roku ECP, Webhook HTTP e templates de comando (HDMI-CEC/IR).
-- **Modos de bloqueio**: tela inicial, brilho zero ou imagem (`assets/block-screen.png`).
-- **Avisos de voz**: cache WAV via Windows SAPI em reprodução assíncrona.
-- **Segundo plano e recuperação**: inicialização oculta / serviço Windows e `runtime-state.json`.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🧍 Detecção de corpo inteiro YOLOv8n</h3>
+      <p>Detecta a classe COCO <code>person</code> em vez de apenas rostos — identifica com confiança crianças de costas, de lado, agachadas ou olhando para baixo. No Windows prioriza GPU DirectML com fallback automático para CPU.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>📐 Zona poligonal + máquina de estados graduada</h3>
+      <p>Clique de 4 a 8 pontos no painel para delimitar a área de perigo, avaliada pelo centro inferior (ponto dos pés). Segue rigorosamente <code>Monitoramento → Aviso de voz → Pausa/Bloqueio → Resfriamento → Retomada</code>.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📺 Controle e bloqueio de TV multiadaptador</h3>
+      <p>Compatível com Android TV / TV Box via ADB, Roku ECP, Webhook HTTP genérico e modelos de comando (HDMI-CEC / IR). Pode voltar à tela inicial, zerar o brilho ou exibir uma imagem local de bloqueio.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>⚡ Slot único sem atraso + recuperação automática</h3>
+      <p>Buffer de slot único para o quadro mais recente evita filas; dispensa codificação MJPEG quando não há navegador assistindo. Grava <code>runtime-state.json</code> antes do bloqueio para restaurar a TV após reinício inesperado.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Stack técnica e arquitetura
+<a id="preview"></a>
+## 🖼️ Prévia
 
-| Camada | Tecnologias |
-|---|---|
-| Inferência | `ort 2.0.0-rc.15` (ONNX Runtime + Windows `directml`), `models/yolov8n.onnx` |
-| Câmera | `nokhwa 0.10.11` (MSMF USB), `ffmpeg` (RTSP), Mock |
-| Imagem / Web | `image 0.25`, `axum 0.8`, `async-stream 0.3`, `tokio 1.54`, `reqwest 0.12` |
-| Config / Logs | `serde`, `toml 0.9`, `clap 4.5`, `tracing` |
-| Windows | `windows-service 0.8.1`, `windows-sys 0.61` |
-| Container (opc.) | `Dockerfile` (RTSP/Mock headless) |
+<table>
+  <tr>
+    <td width="60%" align="center" valign="middle">
+      <img src="assets/screenshot-dashboard.png" width="100%" alt="Painel Web local do TV Guard" />
+      <br /><sub><b>Painel Web local</b> · Prévia MJPEG ao vivo / calibração da zona / modo pais / eventos</sub>
+    </td>
+    <td width="40%" align="center" valign="middle">
+      <img src="assets/block-screen.png" width="100%" alt="Exemplo de tela de bloqueio" />
+      <br /><sub><b>Exemplo de tela de bloqueio</b> · Android Box <code>block_mode = "image"</code></sub>
+    </td>
+  </tr>
+</table>
 
-**Cargo Workspace paralelo de 6 Crates & DDD (4 camadas)**
+> Acessível por padrão em `http://127.0.0.1:47831`. Se configurado para `0.0.0.0`, é obrigatório definir `web.auth_token` ou o programa se recusará a iniciar.
 
-```text
-tv-guard-app (raiz de composição / orquestração / CLI)
-      │
-      ├──► tvg-interfaces-web   (interfaces: Axum HTTP / API / MJPEG)
-      ├──► tvg-infra-vision     (infraestrutura: YOLOv8n ONNX / DirectML)
-      ├──► tvg-infra-camera     (infraestrutura: MSMF / RTSP / Mock)
-      └──► tvg-infra-actuators  (infraestrutura: ADB / Roku / HTTP / Command / SAPI / serviço)
-                    │
-                    ▼
-              tvg-domain (domínio: config / event / frame / geometry / policy / state / tracker / traits)
+---
+
+<a id="architecture"></a>
+## 🏗️ Arquitetura
+
+**Pipeline de detecção e execução**
+
+```mermaid
+flowchart LR
+    Cam["Captura de câmera (MSMF USB / RTSP / Mock)"] --> Det["YOLOv8n ONNX corpo inteiro + rastreio IoU"]
+    Det --> Zone["Verificação do polígono (pés / sobreposição)"]
+    Zone --> FSM["Máquina de estados (Monitoring -> Warning -> Enforcing -> Cooldown)"]
+    FSM --> Voice["Lembrete de voz (Windows SAPI)"]
+    FSM --> TV["Controle de TV (ADB / Roku / HTTP / Command)"]
+    FSM --> Web["Painel Web local (MJPEG / API / calibração)"]
 ```
 
-![Exemplo de tela de bloqueio](assets/block-screen.png)
-
-### Por que dividir por Crate — Cargo Workspace paralelo de múltiplos Crates
-
-Em Rust, o **paralelismo multi-Crate com Cargo Workspace** é a abordagem mais comum e com maior ROI para acelerar builds e facilitar manutenção. A unidade de concorrência e cache incremental do Cargo é o **Crate** (não arquivos `.rs` isolados): dentro de um único Crate, checagem de tipos e *borrow-checker* rodam em single-thread e qualquer edição recompila todo o pacote. Em um Workspace de DAG largo e plano, os Crates dependentes compilam em paralelo assim que os metadados `.rmeta` anteriores são emitidos (sem esperar o codegen do LLVM). Combinado com `default-members = ["crates/tv-guard-app"]`, `[target.'cfg(...)'.dependencies]` e perfis em camadas (`[profile.dev]` com `debug = "line-tables-only"` e `opt-level = 2` nas dependências, `[profile.release-fast]` e `[profile.release]` com `lto = "thin"` / `thin LTO`), tanto builds frios quanto incrementais ficam bem mais rápidos.
-
-Antes, o `tv-guard` reunia 5 stacks nativas/assíncronas heterogêneas (`ort` DirectML, `nokhwa` MSMF, `reqwest`, `axum 0.8`, `windows-service`/`windows-sys`) e a dependência reversa legada `domain/state.rs -> infrastructure` em uma única unidade. Os 6 membros do Workspace (`default-members = ["crates/tv-guard-app"]`) isolam essas fronteiras:
+**Cargo Workspace paralelo de 6 crates e arquitetura DDD em camadas**
 
 ```mermaid
 flowchart BT
-    subgraph L0["L0: Domínio puro: geometria / política / config (~1s .rmeta)"]
-        tvg_domain["tvg-domain<br/>config / geometry / policy / tracker / traits"]
+    subgraph L0["L0: Geometria / política / config pura (~1s .rmeta)"]
+        tvg_domain["tvg-domain (config / geometry / policy / tracker / traits)"]
     end
 
-    subgraph L1["L1: Camada paralela de 4 vias: hardware / visão / Web"]
-        tvg_infra_vision["tvg-infra-vision<br/>ort + cfg(windows) DirectML"]
-        tvg_infra_camera["tvg-infra-camera<br/>cfg(windows) nokhwa MSMF / RTSP"]
-        tvg_infra_actuators["tvg-infra-actuators<br/>reqwest + cfg(windows) SAPI/Service"]
-        tvg_interfaces_web["tvg-interfaces-web<br/>axum 0.8 + dashboard.html"]
+    subgraph L1["L1: Camada paralela de 4 vias (hardware / visão / Web)"]
+        tvg_infra_vision["tvg-infra-vision (ort + DirectML)"]
+        tvg_infra_camera["tvg-infra-camera (nokhwa MSMF / RTSP)"]
+        tvg_infra_actuators["tvg-infra-actuators (ADB/Roku/HTTP/SAPI)"]
+        tvg_interfaces_web["tvg-interfaces-web (axum 0.8 + dashboard.html)"]
     end
 
-    subgraph L2["L2: Loop do daemon e CLI (default-members)"]
-        tv_guard_app["tv-guard-app<br/>bin: tv-guard · clap + macOS build.rs"]
+    subgraph L2["L2: Loop principal do daemon e CLI"]
+        tv_guard_app["tv-guard-app (bin: tv-guard)"]
     end
 
     tvg_domain --> tvg_infra_vision
@@ -100,67 +143,93 @@ flowchart BT
     tvg_interfaces_web --> tv_guard_app
 ```
 
+### Visão geral da stack tecnológica
+
+| Camada | Tecnologia / Observações |
+|---|---|
+| Motor de inferência | `ort 2.0.0-rc.15` (ONNX Runtime + aceleração GPU Windows `directml`), modelo `models/yolov8n.onnx` |
+| Captura de câmera | `nokhwa 0.10.11` (Windows MSMF USB), subprocesso `ffmpeg` (RTSP), Mock |
+| Processamento de imagem | `image 0.25` (codificação/decodificação PNG/JPEG, sobreposições) |
+| Framework Web | `axum 0.8` + `async-stream 0.3` (API REST, stream MJPEG, painel) |
+| Runtime assíncrono | `tokio 1.54` (multithread, temporizadores, processos, rede, arquivos, sinais) |
+| HTTP / Serialização | `reqwest 0.12` (`rustls-tls`), `serde` / `serde_json` / `toml 0.9` / `clap 4.5` |
+| Integração de sistema | `windows-service 0.8.1`, `windows-sys 0.61` (áudio SAPI, JobObject, mutex de instância única) |
+| Contêiner (opcional) | `Dockerfile` (imagem headless RTSP/Mock) |
+
+<details>
+<summary><b>🧩 Detalhamento dos crates e estrutura do projeto</b></summary>
+
 | Camada / Crate | Dependências pesadas isoladas / fronteira | Benefício direto |
 |---|---|---|
-| `crates/tvg-domain` (domínio) | Schema TOML, `config.example.toml`, geometria, política de zona, tracker IoU, modelos de evento/estado e traits de hardware (sem deps pesadas) | Quebra `domain/state.rs -> infrastructure`, emite `.rmeta` em ~1s e habilita testes unitários offline sub-segundo |
-| `crates/tvg-infra-vision` (infra) | Detector YOLOv8n ONNX; isola `ort`, `[target.'cfg(windows)'.dependencies]` `directml` e `image` | Compila em paralelo de 4 vias com câmera, atuadores e Web |
-| `crates/tvg-infra-camera` (infra) | Captura MSMF/RTSP/Mock; isola `[target.'cfg(windows)'.dependencies]` `nokhwa` (`input-msmf`) | Mantém builds Linux Docker / macOS RTSP/Mock limpos sem dependências do Windows |
-| `crates/tvg-infra-actuators` (infra) | Controle TV ADB/Roku/HTTP/Command, áudio SAPI, overlay, serviço Windows, instância única; isola `reqwest` e `cfg(windows)` `windows-service`/`windows-sys` | Build paralelo e APIs do Windows estritamente confinadas |
-| `crates/tvg-interfaces-web` (interfaces) | `axum 0.8`, `async-stream`, `assets/dashboard.html` embutido, API REST e stream MJPEG | Compila em paralelo de 4 vias junto aos 3 Crates de infra |
-| `crates/tv-guard-app` (pkg & bin: `tv-guard`) | Orquestração do loop principal, CLI `clap`, `build.rs` para macOS `clang_rt.osx` | Mantém saída `DirectML.dll` e `Dockerfile` compatíveis sem alterações |
+| `crates/tvg-domain` | Config TOML, geometria, política de zona, rastreador IoU, eventos/estados e traits | Zero dependências de hardware/rede; `cargo test -p tvg-domain` em menos de 1s |
+| `crates/tvg-infra-vision` | Detector YOLOv8n ONNX; isola `ort`, `cfg(windows)` `directml`, `image` | Compila em paralelo com câmera, atuadores e web |
+| `crates/tvg-infra-camera` | Captura MSMF/RTSP/Mock; isola `cfg(windows)` `nokhwa` | Builds Linux Docker / macOS RTSP/Mock limpos sem deps de Windows |
+| `crates/tvg-infra-actuators` | ADB/Roku/HTTP/Command, SAPI, overlay, serviço Windows, instância única | APIs do sistema restritas estritamente ao Windows |
+| `crates/tvg-interfaces-web` | `axum 0.8`, `async-stream`, `assets/dashboard.html` embutido, stream MJPEG | Alterações web evitam recompilar ONNX e câmera |
+| `crates/tv-guard-app` | Orquestração do loop principal, CLI `clap`, `build.rs` `clang_rt.osx` no macOS | Mantém compatibilidade de `DirectML.dll` e `Dockerfile` |
 
-**Ganhos incrementais e multiplataforma**
+```text
+tv-guard/
+├─ crates/
+│  ├─ tvg-domain/             Domínio: config / event / frame / geometry / policy / state / tracker / traits
+│  ├─ tvg-infra-vision/       Infraestrutura: inferência YOLOv8n ONNX / DirectML e NMS
+│  ├─ tvg-infra-camera/       Infraestrutura: captura MSMF / RTSP / Mock
+│  ├─ tvg-infra-actuators/    Infraestrutura: ADB / Roku / HTTP / Command, SAPI, overlay, serviço Windows, mutex
+│  ├─ tvg-interfaces-web/     Interface: painel Web local Axum, API HTTP e prévia MJPEG
+│  └─ tv-guard-app/           Ponto de entrada e orquestração (main.rs / app.rs / build.rs)
+├─ models/                    Modelo YOLOv8n (yolov8n.onnx, AGPL-3.0) e MODEL_LICENSE.md
+├─ assets/                    dashboard.html, captura do painel, imagem de bloqueio
+├─ docs/                      Design, implantação, API, plataformas, verificação, feedback e release notes
+├─ scripts/                   Download do modelo, geração de bloqueio, teste de voz, inicialização e ADB
+├─ .github/workflows/         Workflow unificado de release (release.yml)
+├─ config.example.toml        Config de exemplo (inclui config.demo.toml / config.docker.toml)
+├─ Dockerfile                 Build da imagem headless RTSP/Mock
+└─ CHANGELOG.md / CONTRIBUTING.md / SECURITY.md / CODE_OF_CONDUCT.md
+```
 
-- **Edições Web pulam dependências pesadas**: alterar `assets/dashboard.html` ou a API Web ignora ONNX e câmera.
-- **Testes puros ultra rápidos**: `cargo test -p tvg-domain` valida geometria, política e tracking offline em menos de um segundo.
-- **CI multiplataforma limpa**: isolamento estrito com `cfg(windows)` mantém Linux Docker e macOS CI verdes.
-- **Fluxo existente preservado**: `default-members = ["crates/tv-guard-app"]` mantém compatibilidade com `DirectML.dll` e `Dockerfile`.
-
----
-
-## Console Web
-
-Padrão `http://127.0.0.1:47831` (`assets/dashboard.html`). Ao escutar em `0.0.0.0`, `web.auth_token` é obrigatório.
-
----
-
-## Plataformas suportadas
-
-| Plataforma | Status | Câmera | Voz | Segundo plano | Notas |
-|---|---|---|---|---|---|
-| **Windows x64** | ✅ Verificado | MSMF USB / RTSP / Mock | SAPI | Autostart / Serviço | Recomendado |
-| **macOS (arm64)** | ✅ Build CI | RTSP / Mock | Não | Não | Requer `ffmpeg` |
-| **Linux x64** | ✅ Build CI | RTSP / Mock | Não | Não | Requer `ffmpeg` |
-| **Docker** (opc.) | Build CI | RTSP / Mock | Não | Container | Somente headless |
+</details>
 
 ---
 
-## Compilação
+<a id="platforms"></a>
+## 💻 Plataformas e artefatos suportados
 
-Requer **Rust 1.92+** (`edition = "2024"`).
+Baixe na [última Release](https://github.com/shuying-code/tv-guard/releases) (inclui `SHA256SUMS.txt`):
+
+| Plataforma | Status | Câmera | Voz / Segundo plano | Artefato pré-compilado |
+|---|---|---|---|---|
+| **Windows x64** | ✅ Verificado em hardware (login startup) | MSMF USB (testado) / RTSP / Mock | SAPI / inicialização ou serviço | `tv-guard-v*-win64.zip` (inclui `DirectML.dll` e modelo) |
+| **macOS (Apple Silicon arm64)** | ✅ Compilado no CI | RTSP (requer `ffmpeg`) / Mock | Sem SAPI / sem serviço Windows | `tv-guard-v*-macos-arm64.tar.gz` (sem Intel) |
+| **Linux x64** | ✅ Compilado no CI | RTSP (requer `ffmpeg`) / Mock | Sem SAPI / compatível com systemd | `tv-guard-v*-linux-x64.tar.gz` |
+| **Docker** (opcional) | Compilado no CI | RTSP / Mock | Sem áudio / sem USB | `ghcr.io/shuying-code/tv-guard:latest` |
+
+> Esta versão não adiciona backends USB nativos para Linux V4L2 ou macOS AVFoundation; os pacotes macOS/Linux destinam-se a RTSP/Mock e integração de protocolos.
+
+---
+
+<a id="quick-start"></a>
+## 🚀 Início rápido
+
+### Pacote pré-compilado para Windows
 
 ```powershell
-# Windows
-cargo build --release
+# 1. Testar a câmera USB e capturar um quadro
+.\tv-guard.exe probe-camera --grab probe.png
+
+# 2. Copiar e editar a configuração (ao menos [camera] e [[tv.targets]])
+Copy-Item config.example.toml config.toml
+notepad config.toml
+
+# 3. Iniciar o daemon e abrir http://127.0.0.1:47831
+.\tv-guard.exe run --config config.toml
+
+# 4. Segundo plano (para USB recomenda-se início oculto; para RTSP pode ser serviço)
+.\tv-guard.exe install-startup --config config.toml
+# .\tv-guard.exe install-service --config config.toml   (Administrador)
+# Desinstalar: .\tv-guard.exe uninstall-startup  ou  .\tv-guard.exe uninstall-service
 ```
 
-```bash
-# macOS (arm64, 13.4+)
-export MACOSX_DEPLOYMENT_TARGET=13.4
-export RUSTFLAGS="-C link-arg=-mmacosx-version-min=13.4"
-cargo build --release
-
-# Linux (Debian/Ubuntu)
-sudo apt-get update && sudo apt-get install -y build-essential pkg-config ffmpeg
-cargo build --release
-```
-
----
-
-## Artefatos pré-compilados
-
-- **Releases**: <https://github.com/shuying-code/tv-guard/releases>
-- **Workflow unificado**: `.github/workflows/release.yml` (`Release Build`) — auto-incremento `vXX.XX.XX`, builds Windows/macOS/Linux, imagem GHCR e `SHA256SUMS.txt`.
+### Docker (headless RTSP / Mock)
 
 ```bash
 docker pull ghcr.io/shuying-code/tv-guard:latest
@@ -169,114 +238,174 @@ docker run --rm -p 47831:47831 \
   ghcr.io/shuying-code/tv-guard:latest
 ```
 
----
+<details>
+<summary><b>🛠️ Compilação a partir do código-fonte e exemplo de configuração Android TV ADB</b></summary>
 
-## Uso
+Requer **Rust 1.92+** (`edition = "2024"`). Se o modelo estiver ausente, execute `scripts/download-model.ps1`.
 
 ```powershell
-.\tv-guard.exe probe-camera --grab probe.png
-Copy-Item config.example.toml config.toml
-.\tv-guard.exe run --config config.toml
+# Windows (MSVC, requer Visual Studio Build Tools)
+cargo build --release
 ```
 
-Segundo plano: `install-startup` (USB recomendado) / `install-service` (RTSP como administrador).
+```bash
+# macOS (Apple Silicon arm64, requer macOS 13.4+)
+xcode-select --install
+export MACOSX_DEPLOYMENT_TARGET=13.4
+export RUSTFLAGS="-C link-arg=-mmacosx-version-min=13.4"
+cargo build --release
 
----
-
-## Configuração e dados
-
-Exemplo: `config.example.toml`. Variáveis: `TV_GUARD_LOG`, `TV_GUARD_BENCH_IMAGE`, `LOCALAPPDATA`, `APPDATA`, `USERPROFILE`, `MACOSX_DEPLOYMENT_TARGET`, `RUSTFLAGS`, `CC`.
-
-| Plataforma | Caminho de dados |
-|---|---|
-| Windows | `%LOCALAPPDATA%\tv-guard` |
-| Linux / macOS | Caminho absoluto em `[app].data_dir` |
-| Docker | `/data/config.toml` |
-
----
-
-## Visão geral da API
-
-Padrão `http://127.0.0.1:47831`. Com `web.auth_token`, envie `Authorization: Bearer <token>` (`?token=<token>` em `/api/stream.mjpg`).
-
-- `GET /`, `/api/status`, `/api/config`, `/api/events?limit=50`, `/api/stream.mjpg`
-- `POST /api/arm`, `/api/disarm`, `/api/parent`, `/api/parent/clear`, `/api/zone`
-- `POST /api/test/voice`, `/api/test/pause`, `/api/test/block`, `/api/test/resume`
-
-Detalhes: [docs/API.md](docs/API.md).
-
----
-
-## Estrutura do projeto
-
-**Cargo Workspace de 6 Crates**:
-
-```text
-tv-guard/
-├─ crates/
-│  ├─ tvg-domain/
-│  ├─ tvg-infra-vision/
-│  ├─ tvg-infra-camera/
-│  ├─ tvg-infra-actuators/
-│  ├─ tvg-interfaces-web/
-│  └─ tv-guard-app/
-├─ models/                yolov8n.onnx (AGPL-3.0) & MODEL_LICENSE.md
-├─ assets/                dashboard.html, capturas, tela de bloqueio
-├─ docs/
-├─ scripts/
-├─ .github/workflows/     release.yml
-├─ config.example.toml
-└─ Dockerfile
+# Linux (Debian / Ubuntu)
+sudo apt-get update && sudo apt-get install -y build-essential pkg-config ffmpeg
+cargo build --release
 ```
 
----
+#### Exemplo de configuração Android TV / TV Box (ADB)
 
-## Verificação
+```powershell
+adb connect 192.168.1.23:5555
+adb devices
+```
 
-25 testes unitários aprovados no Windows e fluxo completo USB/MSMF verificado. Builds CI validados em Windows, macOS e Linux.
+```toml
+[[tv.targets]]
+type = "android_adb"
+name = "TV Box da Sala"
+serial = "192.168.1.23:5555"
+adb_path = "adb"
+pause_keycode = 127          # KEYCODE_MEDIA_PAUSE; tente 85 (alternar play/pause) se falhar
+play_keycode = 126           # KEYCODE_MEDIA_PLAY
+block_mode = "home"          # home | brightness | image | none
+restore_app = true
+blocker_image = "assets/block-screen.png"
+```
 
----
+Também suporta **Roku ECP**, **HTTP Webhook** (Home Assistant / Node-RED / ESP32), **modelos de comando** (HDMI-CEC / IR CLI) e **Mock**. Falhas de controle são tentadas novamente a cada 10 segundos.
 
-## FAQ
-
-- **Consegue distinguir crianças de adultos?** Não de forma confiável por uma única imagem RGB; `any_person` é recomendado.
-- **Por que não reconhecimento facial?** Crianças costumam ficar de costas ou olhando para baixo.
-- **O serviço Windows não vê a câmera USB**: limitação da Session 0; use `install-startup`.
-- **Uso comercial**: o código é MIT; `models/yolov8n.onnx` é AGPL-3.0.
-
----
-
-## Feedback (Issues)
-
-<https://github.com/shuying-code/tv-guard/issues/new/choose> (leia **[docs/FEEDBACK.md](docs/FEEDBACK.md)**).
-
----
-
-## Resumo de atualizações
-
-- **Arquitetura paralela de 6 Crates (v0.2.0)**, workflow unificado `.github/workflows/release.yml`, otimizações de desempenho, comentários em chinês em todo o código Rust e READMEs em 10 idiomas. Veja [CHANGELOG.md](CHANGELOG.md).
+</details>
 
 ---
 
-## Documentação
+<a id="config"></a>
+## ⚙️ Configuração e API
 
-| Arquivo | Descrição |
+<details>
+<summary><b>Seções de configuração, variáveis de ambiente, diretório de dados e Web API</b></summary>
+
+### Seções de configuração (`config.example.toml`)
+
+| Seção | Descrição |
 |---|---|
-| [docs/DESIGN.md](docs/DESIGN.md) | Arquitetura |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Implantação |
-| [docs/API.md](docs/API.md) | Web API |
-| [docs/PLATFORMS.md](docs/PLATFORMS.md) | Plataformas |
-| [docs/VERIFICATION.md](docs/VERIFICATION.md) | Verificação |
+| `[app]` | Nome da instância, diretório de dados, armar ao iniciar, nível de log |
+| `[camera]` | `msmf` / `rtsp` / `mock`, índice do dispositivo, resolução, FPS, `ffmpeg_path` |
+| `[detection]` | Caminho do modelo, confiança, NMS, threads, intervalo, `execution_provider` (`auto` / `cpu` / `directml`) |
+| `[zone]` | Polígono normalizado da zona próxima, checagem dos pés, limiar de sobreposição |
+| `[calibration]` | Homografia do solo, altura da câmera, FOV vertical, caixa de referência adulto |
+| `[policy]` | Modo alvo (`any_person` / `child_height` / `child_ratio`), tempos de disparo / carência / liberação / resfriamento |
+| `[voice]` | Parâmetros de voz SAPI e texto (fora do Windows deve ser `enabled = false`, `engine = "none"`) |
+| `[tv]` | Lista de adaptadores de TV (`android_adb` / `http` / `command` / `roku` / `mock`) |
+| `[web]` | Endereço, porta (padrão `47831`), token de autenticação |
+| `[logging]` / `[privacy]` | Pasta de logs (padrão `logs`), nível; `retain_days` / `save_snapshots` são reservados |
+
+Variáveis de ambiente comuns: `TV_GUARD_LOG`, `TV_GUARD_BENCH_IMAGE`, `LOCALAPPDATA` / `APPDATA` / `USERPROFILE`, `MACOSX_DEPLOYMENT_TARGET` / `RUSTFLAGS`, `CC`.
+
+Diretório de dados: padrão `%LOCALAPPDATA%\tv-guard` no Windows; no Linux / macOS informe caminho absoluto em `[app].data_dir`; no Docker é `/data/config.toml`.
+
+### Web API (padrão `http://127.0.0.1:47831`)
+
+Se `web.auth_token` estiver definido, todas as rotas exceto `/` e `/api/stream.mjpg` exigem `Authorization: Bearer <token>`; `/api/stream.mjpg` usa `?token=<token>`.
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `GET` | `/` | Painel Web (`assets/dashboard.html`) |
+| `GET` | `/api/status` | Estado do sistema (máquina de estados, armado, câmera, detector, FPS, inferência, saúde da TV, zona) |
+| `GET` | `/api/config` | Configuração de execução mascarada |
+| `GET` | `/api/events?limit=50` | Array JSON de eventos recentes |
+| `GET` | `/api/stream.mjpg` | Stream MJPEG ao vivo (com zona e caixas sobrepostas) |
+| `POST` | `/api/arm` / `/api/disarm` | Armar / desarmar (restaura a TV se estiver bloqueada) |
+| `POST` | `/api/parent` / `/api/parent/clear` | Ativar (`{"minutes": 30}`) / sair do modo pais |
+| `POST` | `/api/zone` | Salvar polígono da zona em `config.toml` |
+| `POST` | `/api/test/voice` / `pause` / `block` / `resume` | Testar voz / pausa / bloqueio / retomada |
+
+Referência completa em [docs/API.md](docs/API.md).
+
+</details>
+
+---
+
+<a id="verification"></a>
+## 🧪 Verificação e privacidade
+
+- **Verificado no Windows**: 25 testes unitários aprovados; fluxo completo validado em câmera USB/MSMF real ("disparo de zona → voz → pausa/bloqueio → saída e retomada"); inicialização oculta, mutex de instância única e nova tentativa em 10 s testados.
+- **Não verificado em hardware**: Android TV Box ADB, Roku, HTTP Webhook, HDMI-CEC e câmeras RTSP requerem teste em seus dispositivos reais.
+- **Privacidade**: os quadros ficam apenas na memória; sem gravação, capturas ou uploads por padrão; sem reconhecimento facial ou embeddings; escuta apenas em loopback por padrão.
+
+---
+
+<a id="faq"></a>
+## ❓ Perguntas frequentes
+
+<details>
+<summary><b>Consegue identificar se é uma criança? Por que não usar reconhecimento facial?</b></summary>
+Uma única imagem RGB não permite estimar a idade com segurança, então o modo padrão <code>any_person</code> é o mais estável (<code>child_height</code> / <code>child_ratio</code> são heurísticas). A detecção corporal reconhece crianças de costas, de lado, olhando para baixo ou agachadas sem armazenar dados faciais.
+</details>
+
+<details>
+<summary><b>Por que o modo serviço do Windows não enxerga minha câmera USB?</b></summary>
+Serviços do Windows rodam na Sessão 0, onde algumas câmeras USB não ficam acessíveis entre sessões. Use <code>install-startup</code> para USB e o modo serviço para RTSP.
+</details>
+
+<details>
+<summary><b>macOS / Linux podem usar câmera USB diretamente?</b></summary>
+Não nesta versão. Os builds macOS/Linux focam em RTSP/Mock e não incluem MSMF, SAPI ou serviços do Windows.
+</details>
+
+<details>
+<summary><b>O que fazer se o botão de pausa não funcionar na minha Android Box?</b></summary>
+Tente <code>pause_keycode = 85</code> ou use o modelo de comando <code>cmd media_session dispatch pause/play</code>.
+</details>
+
+<details>
+<summary><b>O modelo pode ser usado comercialmente?</b></summary>
+O código é MIT; <code>models/yolov8n.onnx</code> vem do Ultralytics YOLOv8n sob AGPL-3.0. Verifique a licença ou substitua por um modelo compatível antes de distribuição comercial. Veja <a href="models/MODEL_LICENSE.md">models/MODEL_LICENSE.md</a>.
+</details>
+
+---
+
+<a id="docs"></a>
+## 📚 Documentação e licença
+
+<details>
+<summary><b>Abrir índice completo da documentação</b></summary>
+
+| Arquivo | Conteúdo |
+|---|---|
+| [docs/DESIGN.md](docs/DESIGN.md) | Arquitetura, detecção/distância, calibração de zona, adaptadores de TV, máquina de estados, privacidade e recuperação |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Posicionamento de câmera, ADB, calibração, segundo plano e checklist |
+| [docs/API.md](docs/API.md) | Referência da API Web |
+| [docs/PLATFORMS.md](docs/PLATFORMS.md) | Limites de suporte Windows / macOS / Linux / Docker e restrições conhecidas |
+| [docs/VERIFICATION.md](docs/VERIFICATION.md) | Resultados de verificação no Windows, testes e limites não verificados |
 | [docs/FEEDBACK.md](docs/FEEDBACK.md) | Guia de feedback |
-| [docs/RELEASE_NOTES_v0.1.1.md](docs/RELEASE_NOTES_v0.1.1.md) | Notas v0.1.1 |
-| [CHANGELOG.md](CHANGELOG.md) | Histórico de alterações |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Contribuição |
-| [SECURITY.md](SECURITY.md) | Segurança |
-| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Código de conduta |
-| [models/MODEL_LICENSE.md](models/MODEL_LICENSE.md) | Licença do modelo |
+| [docs/RELEASE_NOTES_v0.1.1.md](docs/RELEASE_NOTES_v0.1.1.md) | Notas da versão v0.1.1 |
+| [models/MODEL_LICENSE.md](models/MODEL_LICENSE.md) | Licença do modelo YOLOv8n (AGPL-3.0) |
 
----
+</details>
 
-## Licença
+<a id="community"></a>
+## 🤝 Contribuições e feedback
 
-Código: [MIT](LICENSE). Modelo: `models/yolov8n.onnx` (Ultralytics YOLOv8n, AGPL-3.0), veja [models/MODEL_LICENSE.md](models/MODEL_LICENSE.md).
+Relate problemas ou sugestões em [GitHub Issues](https://github.com/shuying-code/tv-guard/issues/new/choose). Leia antes o [Guia de feedback](docs/FEEDBACK.md).
+
+- 📜 [Changelog](CHANGELOG.md) · 🤝 [Contribuir](CONTRIBUTING.md) · 🔐 [Segurança](SECURITY.md) · ⚖️ [Código de conduta](CODE_OF_CONDUCT.md) · 📄 [MIT License](LICENSE)
+
+<div align="center">
+  <br />
+  <p>⭐ Se o <b>TV Guard</b> ajuda a cuidar da visão dos seus filhos, considere deixar uma Star!</p>
+  <p>
+    <a href="https://github.com/shuying-code/tv-guard/releases">Releases</a> ·
+    <a href="https://github.com/shuying-code/tv-guard/issues">Issues</a> ·
+    <a href="https://github.com/shuying-code">Mais projetos open source (@shuying-code)</a>
+  </p>
+</div>
+
+<p align="right">(<a href="#readme-top">⬆ Voltar ao topo</a>)</p>
