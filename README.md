@@ -1,3 +1,12 @@
+<a id="readme-top"></a>
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg" />
+    <img alt="TV Guard 电视护眼守卫" src="assets/banner-dark.svg" width="100%" />
+  </picture>
+</div>
 # TV Guard 电视护眼守卫
 
 <p align="center">🌐 <b>语言 / Language</b>：<a href="README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.ru.md">Русский</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt-BR.md">Português</a></p>
@@ -7,6 +16,7 @@
 > 无账号、无订阅、无遥测、无云端上传。默认只监听 `127.0.0.1:47831`，视频帧只在内存中处理。
 
 <p>
+  <a href="https://github.com/shuying-code/tv-guard/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shuying-code/tv-guard/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Release Build" src="https://github.com/shuying-code/tv-guard/actions/workflows/release.yml/badge.svg">
   <img alt="Rust" src="https://img.shields.io/badge/rust-1.92%2B-orange">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-2f6fed">
@@ -547,3 +557,14 @@ Windows 服务运行在 Session 0，部分 USB 摄像头无法跨会话访问；
 ## 许可
 
 代码：[MIT](LICENSE)。模型：`models/yolov8n.onnx` 为 Ultralytics YOLOv8n，AGPL-3.0，详见 [models/MODEL_LICENSE.md](models/MODEL_LICENSE.md)。
+
+---
+
+<div align="center">
+  <p>
+    <a href="#readme-top">⬆️ 返回顶部</a> ·
+    <a href="https://github.com/shuying-code/tv-guard/releases">Releases</a> ·
+    <a href="https://github.com/shuying-code/tv-guard/issues">Issues</a> ·
+    <a href="https://github.com/shuying-code">更多开源项目 (@shuying-code)</a>
+  </p>
+</div>
