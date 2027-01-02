@@ -44,6 +44,23 @@
 
 ---
 
+<details>
+  <summary><kbd>📑 目錄導覽</kbd></summary>
+  <ul>
+  <li><a href="#highlights">核心亮點</a></li>
+  <li><a href="#preview">介面預覽</a></li>
+  <li><a href="#architecture">架構設計</a></li>
+  <li><a href="#platforms">平台與下載</a></li>
+  <li><a href="#quick-start">快速開始</a></li>
+  <li><a href="#config">設定與 API</a></li>
+  <li><a href="#faq">FAQ</a></li>
+  <li><a href="#community">意見回饋</a></li>
+  <li><a href="#contributors-trends">貢獻者與趨勢</a></li>
+  </ul>
+</details>
+
+---
+
 > [!TIP]
 > **隱私優先 · 零雲端上傳**  
 > 無帳號、無訂閱、無遙測、無雲端上傳。預設只監聽 `127.0.0.1:47831`，視訊影格只在記憶體中處理，不做人臉辨識、不建立身分檔案。
@@ -397,6 +414,30 @@ Windows 服務執行於 Session 0，部分 USB 攝影機無法跨工作階段存
 歡迎前往 [GitHub Issues](https://github.com/shuying-code/tv-guard/issues/new/choose) 回報問題，提交前請先閱讀 [使用回饋指南](docs/FEEDBACK.md)。
 
 - 📜 [更新日誌](CHANGELOG.md) · 🤝 [貢獻指南](CONTRIBUTING.md) · 🔐 [安全政策](SECURITY.md) · ⚖️ [行為準則](CODE_OF_CONDUCT.md) · 📄 [MIT License](LICENSE)
+
+---
+
+<a id="contributors-trends"></a>
+
+## 👥 貢獻者與趨勢
+
+<a href="https://github.com/shuying-code/tv-guard/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=shuying-code/tv-guard" alt="Contributors" />
+</a>
+
+<br /><br />
+
+<details>
+  <summary><kbd>📈 Star History</kbd></summary>
+  <br />
+  <a href="https://star-history.com/#shuying-code/tv-guard&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date&theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" />
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" width="100%" />
+    </picture>
+  </a>
+</details>
 
 <div align="center">
   <br />

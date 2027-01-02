@@ -44,6 +44,23 @@
 
 ---
 
+<details>
+  <summary><kbd>📑 Sumário</kbd></summary>
+  <ul>
+  <li><a href="#highlights">Destaques</a></li>
+  <li><a href="#preview">Prévia</a></li>
+  <li><a href="#architecture">Arquitetura</a></li>
+  <li><a href="#platforms">Plataformas e downloads</a></li>
+  <li><a href="#quick-start">Início rápido</a></li>
+  <li><a href="#config">Config e API</a></li>
+  <li><a href="#faq">FAQ</a></li>
+  <li><a href="#community">Feedback</a></li>
+  <li><a href="#contributors-trends">Contribuidores e tendências</a></li>
+  </ul>
+</details>
+
+---
+
 > [!TIP]
 > **Privacidade em primeiro lugar · Zero envio para a nuvem**  
 > Sem contas, sem assinaturas, sem telemetria e sem uploads na nuvem. Por padrão escuta apenas em `127.0.0.1:47831`. Os quadros são processados somente na memória — sem reconhecimento facial nem perfis de identidade.
@@ -397,6 +414,30 @@ O código é MIT; <code>models/yolov8n.onnx</code> vem do Ultralytics YOLOv8n so
 Relate problemas ou sugestões em [GitHub Issues](https://github.com/shuying-code/tv-guard/issues/new/choose). Leia antes o [Guia de feedback](docs/FEEDBACK.md).
 
 - 📜 [Changelog](CHANGELOG.md) · 🤝 [Contribuir](CONTRIBUTING.md) · 🔐 [Segurança](SECURITY.md) · ⚖️ [Código de conduta](CODE_OF_CONDUCT.md) · 📄 [MIT License](LICENSE)
+
+---
+
+<a id="contributors-trends"></a>
+
+## 👥 Contribuidores e tendências
+
+<a href="https://github.com/shuying-code/tv-guard/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=shuying-code/tv-guard" alt="Contributors" />
+</a>
+
+<br /><br />
+
+<details>
+  <summary><kbd>📈 Star History</kbd></summary>
+  <br />
+  <a href="https://star-history.com/#shuying-code/tv-guard&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date&theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" />
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" width="100%" />
+    </picture>
+  </a>
+</details>
 
 <div align="center">
   <br />

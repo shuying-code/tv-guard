@@ -44,6 +44,23 @@
 
 ---
 
+<details>
+  <summary><kbd>📑 目次</kbd></summary>
+  <ul>
+  <li><a href="#highlights">主な特長</a></li>
+  <li><a href="#preview">画面プレビュー</a></li>
+  <li><a href="#architecture">アーキテクチャ</a></li>
+  <li><a href="#platforms">対応プラットフォーム</a></li>
+  <li><a href="#quick-start">クイックスタート</a></li>
+  <li><a href="#config">設定と API</a></li>
+  <li><a href="#faq">FAQ</a></li>
+  <li><a href="#community">フィードバック</a></li>
+  <li><a href="#contributors-trends">コントリビューターとトレンド</a></li>
+  </ul>
+</details>
+
+---
+
 > [!TIP]
 > **プライバシー最優先 · クラウド送信ゼロ**  
 > アカウント・サブスクリプション・テレメトリ・クラウド送信は一切ありません。デフォルトでは `127.0.0.1:47831` のみで待ち受け、映像フレームはメモリ上でのみ処理されます。顔認識や個人プロファイルの生成は行いません。
@@ -397,6 +414,30 @@ Windows サービスは Session 0 で動作するため、一部 USB カメラ�
 不具合報告やご要望は [GitHub Issues](https://github.com/shuying-code/tv-guard/issues/new/choose) へお寄せください。投稿前に [フィードバックガイド](docs/FEEDBACK.md) をご確認ください。
 
 - 📜 [変更履歴](CHANGELOG.md) · 🤝 [コントリビューションガイド](CONTRIBUTING.md) · 🔐 [セキュリティポリシー](SECURITY.md) · ⚖️ [行動規範](CODE_OF_CONDUCT.md) · 📄 [MIT License](LICENSE)
+
+---
+
+<a id="contributors-trends"></a>
+
+## 👥 コントリビューターとトレンド
+
+<a href="https://github.com/shuying-code/tv-guard/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=shuying-code/tv-guard" alt="Contributors" />
+</a>
+
+<br /><br />
+
+<details>
+  <summary><kbd>📈 Star History</kbd></summary>
+  <br />
+  <a href="https://star-history.com/#shuying-code/tv-guard&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date&theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" />
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" width="100%" />
+    </picture>
+  </a>
+</details>
 
 <div align="center">
   <br />

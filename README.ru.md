@@ -44,6 +44,23 @@
 
 ---
 
+<details>
+  <summary><kbd>📑 Содержание</kbd></summary>
+  <ul>
+  <li><a href="#highlights">Особенности</a></li>
+  <li><a href="#preview">Превью</a></li>
+  <li><a href="#architecture">Архитектура</a></li>
+  <li><a href="#platforms">Платформы и загрузки</a></li>
+  <li><a href="#quick-start">Быстрый старт</a></li>
+  <li><a href="#config">Настройка и API</a></li>
+  <li><a href="#faq">FAQ</a></li>
+  <li><a href="#community">Обратная связь</a></li>
+  <li><a href="#contributors-trends">Участники и динамика</a></li>
+  </ul>
+</details>
+
+---
+
 > [!TIP]
 > **Приватность прежде всего · без отправки в облако**  
 > Никаких аккаунтов, подписок, телеметрии и загрузок в облако. По умолчанию слушается только `127.0.0.1:47831`. Кадры обрабатываются строго в оперативной памяти — без распознавания лиц и профилей личности.
@@ -397,6 +414,30 @@ blocker_image = "assets/block-screen.png"
 Сообщайте об ошибках и идеях в [GitHub Issues](https://github.com/shuying-code/tv-guard/issues/new/choose). Перед отправкой ознакомьтесь с [руководством по обратной связи](docs/FEEDBACK.md).
 
 - 📜 [Журнал изменений](CHANGELOG.md) · 🤝 [Участие](CONTRIBUTING.md) · 🔐 [Безопасность](SECURITY.md) · ⚖️ [Кодекс поведения](CODE_OF_CONDUCT.md) · 📄 [MIT License](LICENSE)
+
+---
+
+<a id="contributors-trends"></a>
+
+## 👥 Участники и динамика
+
+<a href="https://github.com/shuying-code/tv-guard/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=shuying-code/tv-guard" alt="Contributors" />
+</a>
+
+<br /><br />
+
+<details>
+  <summary><kbd>📈 Star History</kbd></summary>
+  <br />
+  <a href="https://star-history.com/#shuying-code/tv-guard&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date&theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" />
+      <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=shuying-code/tv-guard&type=Date" width="100%" />
+    </picture>
+  </a>
+</details>
 
 <div align="center">
   <br />
