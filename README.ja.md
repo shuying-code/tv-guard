@@ -81,6 +81,34 @@ Rust において **Cargo Workspace によるマルチ Crate 並列ビルド**�
 
 従来の `tv-guard` は 5 つの異種ネイティブ/非同期スタック（`ort` DirectML、`nokhwa` MSMF、`reqwest`、`axum 0.8`、`windows-service`/`windows-sys`）と旧 `domain/state.rs -> infrastructure` 逆依存を 1 ユニットに抱えていました。現在は 6 つの Workspace メンバー（`default-members = ["crates/tv-guard-app"]`）へ明確に分離しています。
 
+```mermaid
+flowchart BT
+    subgraph L0["L0: 純ドメイン 幾何 / ポリシー / 設定 (~1s .rmeta)"]
+        tvg_domain["tvg-domain<br/>config / geometry / policy / tracker / traits"]
+    end
+
+    subgraph L1["L1: 4並列 ハードウェア / 推論 / Web レイヤー"]
+        tvg_infra_vision["tvg-infra-vision<br/>ort + cfg(windows) DirectML"]
+        tvg_infra_camera["tvg-infra-camera<br/>cfg(windows) nokhwa MSMF / RTSP"]
+        tvg_infra_actuators["tvg-infra-actuators<br/>reqwest + cfg(windows) SAPI/Service"]
+        tvg_interfaces_web["tvg-interfaces-web<br/>axum 0.8 + dashboard.html"]
+    end
+
+    subgraph L2["L2: デーモンループ & CLI シェル (default-members)"]
+        tv_guard_app["tv-guard-app<br/>bin: tv-guard · clap + macOS build.rs"]
+    end
+
+    tvg_domain --> tvg_infra_vision
+    tvg_domain --> tvg_infra_camera
+    tvg_domain --> tvg_infra_actuators
+    tvg_domain --> tvg_interfaces_web
+
+    tvg_infra_vision --> tv_guard_app
+    tvg_infra_camera --> tv_guard_app
+    tvg_infra_actuators --> tv_guard_app
+    tvg_interfaces_web --> tv_guard_app
+```
+
 | レイヤー / Crate | 隔離する重依存・境界 | 直接的メリット |
 |---|---|---|
 | `crates/tvg-domain`（ドメイン層） | TOML 設定スキーマ、`config.example.toml`、幾何・ゾーン判定・IoU 追跡・イベント/状態モデル・ハードウェア trait（重依存ゼロ） | 旧 `domain/state.rs -> infrastructure` 逆依存を解消。約 1s で `.rmeta` を出力し、サブ秒のオフライン単体テストが可能 |

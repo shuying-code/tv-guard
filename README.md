@@ -122,6 +122,34 @@ YOLOv8n ONNX 全人体检测 → IoU 轨迹平滑
 
 `tv-guard` 此前把 5 套异构原生/异步依赖栈（`ort` DirectML、`nokhwa` MSMF、`reqwest`、`axum 0.8`、`windows-service`/`windows-sys`）混在单一编译单元中，并存在 `domain/state.rs -> infrastructure` 的旧反向依赖。当前 6 个 Workspace 成员（`default-members = ["crates/tv-guard-app"]`）按如下边界拆分：
 
+```mermaid
+flowchart BT
+    subgraph L0["L0: 纯领域几何 / 策略 / 配置 (~1s .rmeta)"]
+        tvg_domain["tvg-domain<br/>config / geometry / policy / tracker / traits"]
+    end
+
+    subgraph L1["L1: 4 路硬件 / 视觉 / Web 并行编译层"]
+        tvg_infra_vision["tvg-infra-vision<br/>ort + cfg(windows) DirectML"]
+        tvg_infra_camera["tvg-infra-camera<br/>cfg(windows) nokhwa MSMF / RTSP"]
+        tvg_infra_actuators["tvg-infra-actuators<br/>reqwest + cfg(windows) SAPI/Service"]
+        tvg_interfaces_web["tvg-interfaces-web<br/>axum 0.8 + dashboard.html"]
+    end
+
+    subgraph L2["L2: 守护主循环与 CLI 入口 (default-members)"]
+        tv_guard_app["tv-guard-app<br/>bin: tv-guard · clap + macOS build.rs"]
+    end
+
+    tvg_domain --> tvg_infra_vision
+    tvg_domain --> tvg_infra_camera
+    tvg_domain --> tvg_infra_actuators
+    tvg_domain --> tvg_interfaces_web
+
+    tvg_infra_vision --> tv_guard_app
+    tvg_infra_camera --> tv_guard_app
+    tvg_infra_actuators --> tv_guard_app
+    tvg_interfaces_web --> tv_guard_app
+```
+
 | 层 / Crate | 隔离的重依赖或解耦边界 | 直接收益 |
 |---|---|---|
 | `crates/tvg-domain`（领域层） | 集中 TOML 配置模式、`config.example.toml`、几何、近区策略、IoU 轨迹跟踪、事件/状态模型与硬件 trait；零硬件/网络重依赖 | 消除 `domain/state.rs -> infrastructure` 反向依赖，约 1s 产出 `.rmeta`，支持亚秒级离线算法单测 |

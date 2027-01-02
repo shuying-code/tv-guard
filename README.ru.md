@@ -72,6 +72,34 @@ tv-guard-app (композиция / оркестрация / CLI)
 
 Раньше `tv-guard` объединял 5 разнородных нативных/асинхронных стеков (`ort` DirectML, `nokhwa` MSMF, `reqwest`, `axum 0.8`, `windows-service`/`windows-sys`) и устаревшую обратную зависимость `domain/state.rs -> infrastructure` в одной единице компиляции. Сейчас 6 участников Workspace (`default-members = ["crates/tv-guard-app"]`) чётко разделены:
 
+```mermaid
+flowchart BT
+    subgraph L0["L0: Чистый домен: геометрия / политика / конфиг (~1s .rmeta)"]
+        tvg_domain["tvg-domain<br/>config / geometry / policy / tracker / traits"]
+    end
+
+    subgraph L1["L1: 4-поточный параллельный слой: железо / зрение / Web"]
+        tvg_infra_vision["tvg-infra-vision<br/>ort + cfg(windows) DirectML"]
+        tvg_infra_camera["tvg-infra-camera<br/>cfg(windows) nokhwa MSMF / RTSP"]
+        tvg_infra_actuators["tvg-infra-actuators<br/>reqwest + cfg(windows) SAPI/Service"]
+        tvg_interfaces_web["tvg-interfaces-web<br/>axum 0.8 + dashboard.html"]
+    end
+
+    subgraph L2["L2: Главный цикл демона и CLI (default-members)"]
+        tv_guard_app["tv-guard-app<br/>bin: tv-guard · clap + macOS build.rs"]
+    end
+
+    tvg_domain --> tvg_infra_vision
+    tvg_domain --> tvg_infra_camera
+    tvg_domain --> tvg_infra_actuators
+    tvg_domain --> tvg_interfaces_web
+
+    tvg_infra_vision --> tv_guard_app
+    tvg_infra_camera --> tv_guard_app
+    tvg_infra_actuators --> tv_guard_app
+    tvg_interfaces_web --> tv_guard_app
+```
+
 | Слой / Crate | Изолированные зависимости и граница | Прямой эффект |
 |---|---|---|
 | `crates/tvg-domain` (домен) | Схема TOML, `config.example.toml`, геометрия, политика зоны, IoU-трекер, модели событий/состояния, trait-интерфейсы (без тяжёлых зависимостей) | Разрывает обратную зависимость `domain/state.rs -> infrastructure`, выдаёт `.rmeta` за ~1s и даёт субсекундные офлайн-тесты |

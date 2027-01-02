@@ -72,6 +72,34 @@ Rust에서 **Cargo Workspace 멀티 Crate 병렬 빌드**는 빌드 속도와 �
 
 기존 `tv-guard`는 5개의 이기종 네이티브/비동기 스택(`ort` DirectML, `nokhwa` MSMF, `reqwest`, `axum 0.8`, `windows-service`/`windows-sys`)과 `domain/state.rs -> infrastructure` 역의존을 한 단위에 묶고 있었습니다. 현재는 6개 Workspace 멤버(`default-members = ["crates/tv-guard-app"]`)로 명확히 분리했습니다.
 
+```mermaid
+flowchart BT
+    subgraph L0["L0: 순수 도메인 기하 / 정책 / 설정 (~1s .rmeta)"]
+        tvg_domain["tvg-domain<br/>config / geometry / policy / tracker / traits"]
+    end
+
+    subgraph L1["L1: 4-way 하드웨어 / 비전 / Web 병렬 계층"]
+        tvg_infra_vision["tvg-infra-vision<br/>ort + cfg(windows) DirectML"]
+        tvg_infra_camera["tvg-infra-camera<br/>cfg(windows) nokhwa MSMF / RTSP"]
+        tvg_infra_actuators["tvg-infra-actuators<br/>reqwest + cfg(windows) SAPI/Service"]
+        tvg_interfaces_web["tvg-interfaces-web<br/>axum 0.8 + dashboard.html"]
+    end
+
+    subgraph L2["L2: 데몬 루프 & CLI 셸 (default-members)"]
+        tv_guard_app["tv-guard-app<br/>bin: tv-guard · clap + macOS build.rs"]
+    end
+
+    tvg_domain --> tvg_infra_vision
+    tvg_domain --> tvg_infra_camera
+    tvg_domain --> tvg_infra_actuators
+    tvg_domain --> tvg_interfaces_web
+
+    tvg_infra_vision --> tv_guard_app
+    tvg_infra_camera --> tv_guard_app
+    tvg_infra_actuators --> tv_guard_app
+    tvg_interfaces_web --> tv_guard_app
+```
+
 | 계층 / Crate | 격리된 무거운 의존성 및 경계 | 직접 이점 |
 |---|---|---|
 | `crates/tvg-domain` (도메인) | TOML 설정 스키마, `config.example.toml`, 기하/영역 정책/IoU 추적기/이벤트·상태 모델, 하드웨어 trait (무거운 의존성 없음) | `domain/state.rs -> infrastructure` 역의존 해소, 약 1초 내 `.rmeta` 생성 및 1초 미만 오프라인 단위 테스트 |

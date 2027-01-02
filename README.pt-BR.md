@@ -72,6 +72,34 @@ Em Rust, o **paralelismo multi-Crate com Cargo Workspace** é a abordagem mais c
 
 Antes, o `tv-guard` reunia 5 stacks nativas/assíncronas heterogêneas (`ort` DirectML, `nokhwa` MSMF, `reqwest`, `axum 0.8`, `windows-service`/`windows-sys`) e a dependência reversa legada `domain/state.rs -> infrastructure` em uma única unidade. Os 6 membros do Workspace (`default-members = ["crates/tv-guard-app"]`) isolam essas fronteiras:
 
+```mermaid
+flowchart BT
+    subgraph L0["L0: Domínio puro: geometria / política / config (~1s .rmeta)"]
+        tvg_domain["tvg-domain<br/>config / geometry / policy / tracker / traits"]
+    end
+
+    subgraph L1["L1: Camada paralela de 4 vias: hardware / visão / Web"]
+        tvg_infra_vision["tvg-infra-vision<br/>ort + cfg(windows) DirectML"]
+        tvg_infra_camera["tvg-infra-camera<br/>cfg(windows) nokhwa MSMF / RTSP"]
+        tvg_infra_actuators["tvg-infra-actuators<br/>reqwest + cfg(windows) SAPI/Service"]
+        tvg_interfaces_web["tvg-interfaces-web<br/>axum 0.8 + dashboard.html"]
+    end
+
+    subgraph L2["L2: Loop do daemon e CLI (default-members)"]
+        tv_guard_app["tv-guard-app<br/>bin: tv-guard · clap + macOS build.rs"]
+    end
+
+    tvg_domain --> tvg_infra_vision
+    tvg_domain --> tvg_infra_camera
+    tvg_domain --> tvg_infra_actuators
+    tvg_domain --> tvg_interfaces_web
+
+    tvg_infra_vision --> tv_guard_app
+    tvg_infra_camera --> tv_guard_app
+    tvg_infra_actuators --> tv_guard_app
+    tvg_interfaces_web --> tv_guard_app
+```
+
 | Camada / Crate | Dependências pesadas isoladas / fronteira | Benefício direto |
 |---|---|---|
 | `crates/tvg-domain` (domínio) | Schema TOML, `config.example.toml`, geometria, política de zona, tracker IoU, modelos de evento/estado e traits de hardware (sem deps pesadas) | Quebra `domain/state.rs -> infrastructure`, emite `.rmeta` em ~1s e habilita testes unitários offline sub-segundo |
