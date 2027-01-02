@@ -116,6 +116,28 @@ YOLOv8n ONNX 全人体检测 → IoU 轨迹平滑
 - **预览按需编码**：MJPEG 预览由独立线程编码；没有浏览器观看时完全不做叠加与 JPEG 编码。
 - **零整帧拷贝预处理**：复用输入缓冲，直接完成 letterbox + 归一化，减少每帧内存分配。
 
+### 为什么按 Crate（包）划分 —— Cargo Workspace 多 Crate 并行
+
+在 Rust 中，**Cargo Workspace 多 Crate 并行**是优化编译速度与可维护性最通用、投入产出比（ROI）最高的工程方案。Cargo 的并发调度与增量缓存粒度是 **Crate**（而非单个 `.rs` 文件）：在单 Crate 项目中，前端类型检查与借用检查为单线程执行，任一文件改动都会触发整包重编；拆成宽扁 DAG 的 Workspace 后，下游 Crate 只需等待上游产出 `.rmeta` 元数据即可并行编译，无需等待 LLVM 代码生成。结合 `default-members = ["crates/tv-guard-app"]`、`[target.'cfg(...)'.dependencies]` 条件依赖以及分层编译配置（`[profile.dev]` 使用 `debug = "line-tables-only"` 并对依赖开启 `opt-level = 2`、快速发布档 `[profile.release-fast]`、正式发布档 `[profile.release]` 使用 `lto = "thin"` 即 `thin LTO`），冷编译与增量开发体验都能显著提升。
+
+`tv-guard` 此前把 5 套异构原生/异步依赖栈（`ort` DirectML、`nokhwa` MSMF、`reqwest`、`axum 0.8`、`windows-service`/`windows-sys`）混在单一编译单元中，并存在 `domain/state.rs -> infrastructure` 的旧反向依赖。当前 6 个 Workspace 成员（`default-members = ["crates/tv-guard-app"]`）按如下边界拆分：
+
+| 层 / Crate | 隔离的重依赖或解耦边界 | 直接收益 |
+|---|---|---|
+| `crates/tvg-domain`（领域层） | 集中 TOML 配置模式、`config.example.toml`、几何、近区策略、IoU 轨迹跟踪、事件/状态模型与硬件 trait；零硬件/网络重依赖 | 消除 `domain/state.rs -> infrastructure` 反向依赖，约 1s 产出 `.rmeta`，支持亚秒级离线算法单测 |
+| `crates/tvg-infra-vision`（基础设施层） | YOLOv8n ONNX 检测器；隔离 `ort`、`[target.'cfg(windows)'.dependencies]` `directml` 与 `image` | 与相机、执行器、Web 4 路并行编译；改动推理实现不影响其他层 |
+| `crates/tvg-infra-camera`（基础设施层） | MSMF/RTSP/Mock 采集；隔离 `[target.'cfg(windows)'.dependencies]` `nokhwa`（`input-msmf`） | 与其他 3 个外围 Crate 并行；Linux Docker / macOS RTSP/Mock 构建保持干净无 Windows 依赖 |
+| `crates/tvg-infra-actuators`（基础设施层） | ADB/Roku/HTTP/Command 电视控制、SAPI 音频、叠加、Windows 服务、单实例；隔离 `reqwest` 与 `cfg(windows)` `windows-service`/`windows-sys` | 与推理、相机、Web 并行；平台系统 API 严格限定在 Windows |
+| `crates/tvg-interfaces-web`（接口层） | 隔离 `axum 0.8`、`async-stream`、内嵌 `assets/dashboard.html`、REST API 与 MJPEG 流 | 与 3 个基础设施 Crate 4 路并行；Web 迭代与底层硬件解耦 |
+| `crates/tv-guard-app`（包与二进制：`tv-guard`） | 主循环编排、`clap` CLI、macOS `clang_rt.osx` `build.rs` | 保持 `DirectML.dll` 输出与 `Dockerfile` 零改动兼容 |
+
+**增量与跨平台构建收益**
+
+- **改动 Web / 界面跳过重依赖**：修改 `assets/dashboard.html` 或 Web API 仅重编 `tvg-interfaces-web` 与 `tv-guard-app`，跳过 ONNX 推理与摄像头采集 Crate。
+- **亚秒级纯算法测试**：执行 `cargo test -p tvg-domain` 即可离线验证几何、策略、IoU 跟踪与状态机，无需拉起硬件或 ONNX Runtime。
+- **跨平台 CI 干净稳定**：严格的 `cfg(windows)` 条件依赖隔离 `directml`、`nokhwa`（`input-msmf`）与 `windows-service`/`windows-sys`，保证 Linux Docker 与 macOS CI 顺畅通过。
+- **现有入口零破坏**：`default-members = ["crates/tv-guard-app"]` 维持默认 `cargo build` / `cargo run` 语义，并兼容现有 `DirectML.dll` 部署与 `Dockerfile`。
+
 ---
 
 ## Web 控制台

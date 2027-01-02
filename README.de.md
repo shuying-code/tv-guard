@@ -66,6 +66,28 @@ tv-guard-app (Kompositionswurzel / Orchestrierung / CLI)
 
 ![Beispiel Blockbildschirm](assets/block-screen.png)
 
+### Warum nach Crate aufteilen — Paralleler Multi-Crate Cargo Workspace
+
+In Rust ist ein **paralleler Multi-Crate Cargo Workspace** der gängigste Ansatz mit dem höchsten ROI für Build-Geschwindigkeit und Wartbarkeit. Die Parallelisierungs- und inkrementelle Cache-Einheit von Cargo ist das **Crate** (nicht einzelne `.rs`-Dateien): innerhalb eines einzelnen Crates laufen Typ- und Borrow-Checking single-threaded, und jede Änderung baut das gesamte Crate neu. In einem breiten, flachen DAG-Workspace kompilieren nachgelagerte Crates parallel, sobald die vorgelagerten `.rmeta`-Metadaten erzeugt sind (ohne auf LLVM-Codegen zu warten). Zusammen mit `default-members = ["crates/tv-guard-app"]`, `[target.'cfg(...)'.dependencies]` und gestuften Profilen (`[profile.dev]` mit `debug = "line-tables-only"` und `opt-level = 2` für Abhängigkeiten, `[profile.release-fast]` sowie `[profile.release]` mit `lto = "thin"` / `thin LTO`) beschleunigt das sowohl Cold- als auch Incremental-Builds.
+
+Zuvor bündelte `tv-guard` 5 heterogene native/asynchrone Stacks (`ort` DirectML, `nokhwa` MSMF, `reqwest`, `axum 0.8`, `windows-service`/`windows-sys`) sowie die Alt-Rückwärtsabhängigkeit `domain/state.rs -> infrastructure` in einer Kompiliereinheit. Die 6 Workspace-Mitglieder (`default-members = ["crates/tv-guard-app"]`) trennen diese Grenzen sauber:
+
+| Schicht / Crate | Isolierte Abhängigkeiten / Entkopplungsgrenze | Direkter Nutzen |
+|---|---|---|
+| `crates/tvg-domain` (Domäne) | TOML-Konfigschema, `config.example.toml`, Geometrie, Zonenrichtlinie, IoU-Tracker, Event-/Zustandsmodelle, Hardware-Traits (keine schweren Deps) | Bricht `domain/state.rs -> infrastructure` auf, liefert `.rmeta` in ~1s und ermöglicht Offline-Unit-Tests unter einer Sekunde |
+| `crates/tvg-infra-vision` (Infra) | YOLOv8n-ONNX-Detektor; isoliert `ort`, `[target.'cfg(windows)'.dependencies]` `directml` und `image` | Kompiliert 4-fach parallel mit Kamera, Aktoren und Web |
+| `crates/tvg-infra-camera` (Infra) | MSMF/RTSP/Mock-Aufnahme; isoliert `[target.'cfg(windows)'.dependencies]` `nokhwa` (`input-msmf`) | Hält Linux-Docker- / macOS-RTSP/Mock-Builds frei von Windows-Abhängigkeiten |
+| `crates/tvg-infra-actuators` (Infra) | ADB/Roku/HTTP/Command-Steuerung, SAPI-Audio, Overlay, Windows-Dienst, Single-Instance; isoliert `reqwest` und `cfg(windows)` `windows-service`/`windows-sys` | Parallele Builds und strikt auf Windows begrenzte System-APIs |
+| `crates/tvg-interfaces-web` (Schnittstellen) | `axum 0.8`, `async-stream`, eingebettetes `assets/dashboard.html`, REST-API & MJPEG-Stream | Kompiliert 4-fach parallel neben den 3 Infra-Crates |
+| `crates/tv-guard-app` (pkg & bin: `tv-guard`) | Hauptschleifen-Orchestrierung, `clap`-CLI, `build.rs` für macOS `clang_rt.osx` | Hält `DirectML.dll`-Ausgabe und `Dockerfile` unverändert kompatibel |
+
+**Vorteile bei inkrementellen & plattformübergreifenden Builds**
+
+- **Web-Änderungen überspringen schwere Stacks**: Änderungen an `assets/dashboard.html` oder der Web-API lassen ONNX und Kamera unangetastet.
+- **Schnelle reine Algorithmustests**: `cargo test -p tvg-domain` prüft Geometrie, Richtlinie und Tracker offline in unter einer Sekunde.
+- **Saubere Cross-Platform-CI**: strikte `cfg(windows)`-Isolation hält Linux Docker und macOS CI zuverlässig grün.
+- **Kein Bruch bestehender Abläufe**: `default-members = ["crates/tv-guard-app"]` bewahrt Standard-Builds, `DirectML.dll` und `Dockerfile`.
+
 ---
 
 ## Web-Konsole

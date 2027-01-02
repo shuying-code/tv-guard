@@ -66,6 +66,28 @@ tv-guard-app (조합 루트 / 오케스트레이션 / CLI)
 
 ![차단 화면 예시](assets/block-screen.png)
 
+### Crate로 나눈 이유 — Cargo Workspace 멀티 Crate 병렬 빌드
+
+Rust에서 **Cargo Workspace 멀티 Crate 병렬 빌드**는 빌드 속도와 유지보수성을 높이는 가장 보편적이고 ROI가 높은 방법입니다. Cargo의 병렬 스케줄링 및 증분 캐시 단위는 `.rs` 파일이 아닌 **Crate**입니다. 단일 Crate에서는 타입·빌림 검사가 단일 스레드로 동작하며 파일 하나만 바꿔도 전체를 다시 빌드합니다. 넓고 평평한 DAG 구조의 Workspace로 나누면 하위 Crate는 상위 `.rmeta` 메타데이터만 생성되면 LLVM 코드 생성을 기다리지 않고 바로 병렬 컴파일됩니다. 여기에 `default-members = ["crates/tv-guard-app"]`, `[target.'cfg(...)'.dependencies]`, 단계별 프로필(`[profile.dev]`의 `debug = "line-tables-only"` 및 의존성 `opt-level = 2`, `[profile.release-fast]`, `[profile.release]`의 `lto = "thin"` / `thin LTO`)을 결합했습니다.
+
+기존 `tv-guard`는 5개의 이기종 네이티브/비동기 스택(`ort` DirectML, `nokhwa` MSMF, `reqwest`, `axum 0.8`, `windows-service`/`windows-sys`)과 `domain/state.rs -> infrastructure` 역의존을 한 단위에 묶고 있었습니다. 현재는 6개 Workspace 멤버(`default-members = ["crates/tv-guard-app"]`)로 명확히 분리했습니다.
+
+| 계층 / Crate | 격리된 무거운 의존성 및 경계 | 직접 이점 |
+|---|---|---|
+| `crates/tvg-domain` (도메인) | TOML 설정 스키마, `config.example.toml`, 기하/영역 정책/IoU 추적기/이벤트·상태 모델, 하드웨어 trait (무거운 의존성 없음) | `domain/state.rs -> infrastructure` 역의존 해소, 약 1초 내 `.rmeta` 생성 및 1초 미만 오프라인 단위 테스트 |
+| `crates/tvg-infra-vision` (인프라) | YOLOv8n ONNX 감지기; `ort`, `[target.'cfg(windows)'.dependencies]` `directml`, `image` | 카메라·액추에이터·Web과 4-way 병렬 컴파일 |
+| `crates/tvg-infra-camera` (인프라) | MSMF/RTSP/Mock 캡처; `[target.'cfg(windows)'.dependencies]` `nokhwa`(`input-msmf`) | Linux Docker / macOS RTSP/Mock 빌드를 깔끔하게 유지하며 병렬 빌드 |
+| `crates/tvg-infra-actuators` (인프라) | ADB/Roku/HTTP/Command TV 제어, SAPI 오디오, 오버레이, Windows 서비스, 단일 인스턴스; `reqwest`, `cfg(windows)` `windows-service`/`windows-sys` | 추론·카메라·Web과 병렬 빌드, OS API를 Windows로 엄격히 제한 |
+| `crates/tvg-interfaces-web` (인터페이스) | `axum 0.8`, `async-stream`, 내장 `assets/dashboard.html`, REST API 및 MJPEG 스트림 | 3개 인프라 Crate와 4-way 병렬 컴파일 |
+| `crates/tv-guard-app` (pkg & bin: `tv-guard`) | 메인 루프 오케스트레이션, `clap` CLI, macOS `clang_rt.osx` `build.rs` | `DirectML.dll` 출력 및 `Dockerfile` 무변경 호환 유지 |
+
+**증분 및 크로스 플랫폼 빌드 이점**
+
+- **Web 수정 시 무거운 의존성 건너뜀**: `assets/dashboard.html` 또는 Web API 수정 시 ONNX와 카메라 Crate는 재빌드하지 않습니다.
+- **초고속 순수 알고리즘 테스트**: `cargo test -p tvg-domain`으로 하드웨어 없이 기하·정책·추적 로직을 1초 미만으로 검증합니다.
+- **깔끔한 크로스 플랫폼 CI**: 엄격한 `cfg(windows)` 격리로 Linux Docker와 macOS CI가 안정적으로 통과합니다.
+- **기존 호환성 유지**: `default-members = ["crates/tv-guard-app"]`로 기본 실행 흐름, `DirectML.dll` 출력, `Dockerfile`을 그대로 유지합니다.
+
 ---
 
 ## 웹 콘솔

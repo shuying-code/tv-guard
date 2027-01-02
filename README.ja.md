@@ -75,6 +75,28 @@ tv-guard-app (コンポジションルート / オーケストレーション / 
 
 ![遮蔽画面の例](assets/block-screen.png)
 
+### Crate 分割の理由 — Cargo Workspace によるマルチ Crate 並列ビルド
+
+Rust において **Cargo Workspace によるマルチ Crate 並列ビルド**は、ビルド速度と保守性を高めるうえで最も一般的かつ ROI の高い手法です。Cargo の並列化と増分キャッシュの単位は **Crate**（`.rs` ファイル単位ではない）です。単一 Crate 内ではフロントエンドの型チェック・借用チェックがシングルスレッドで走り、1 ファイルの変更で Crate 全体が再ビルドされます。広くフラットな DAG 構成の Workspace に分割すると、下流 Crate は上流の `.rmeta` メタデータ生成直後に並列コンパイルできます（LLVM コード生成を待つ必要なし）。さらに `default-members = ["crates/tv-guard-app"]`、`[target.'cfg(...)'.dependencies]`、階層プロファイル（`[profile.dev]` の `debug = "line-tables-only"` と依存 `opt-level = 2`、`[profile.release-fast]`、`[profile.release]` の `lto = "thin"` / `thin LTO`）を組み合わせて最適化しています。
+
+従来の `tv-guard` は 5 つの異種ネイティブ/非同期スタック（`ort` DirectML、`nokhwa` MSMF、`reqwest`、`axum 0.8`、`windows-service`/`windows-sys`）と旧 `domain/state.rs -> infrastructure` 逆依存を 1 ユニットに抱えていました。現在は 6 つの Workspace メンバー（`default-members = ["crates/tv-guard-app"]`）へ明確に分離しています。
+
+| レイヤー / Crate | 隔離する重依存・境界 | 直接的メリット |
+|---|---|---|
+| `crates/tvg-domain`（ドメイン層） | TOML 設定スキーマ、`config.example.toml`、幾何・ゾーン判定・IoU 追跡・イベント/状態モデル・ハードウェア trait（重依存ゼロ） | 旧 `domain/state.rs -> infrastructure` 逆依存を解消。約 1s で `.rmeta` を出力し、サブ秒のオフライン単体テストが可能 |
+| `crates/tvg-infra-vision`（インフラ層） | YOLOv8n ONNX 検出器。`ort`、`[target.'cfg(windows)'.dependencies]` `directml`、`image` | カメラ・アクチュエータ・Web と 4 並列コンパイル |
+| `crates/tvg-infra-camera`（インフラ層） | MSMF/RTSP/Mock 取得。`[target.'cfg(windows)'.dependencies]` `nokhwa`（`input-msmf`） | Linux Docker / macOS RTSP/Mock ビルドをクリーンに維持しつつ並列化 |
+| `crates/tvg-infra-actuators`（インフラ層） | ADB/Roku/HTTP/Command 制御、SAPI 音声、オーバーレイ、Windows サービス、単一インスタンス。`reqwest`、`cfg(windows)` `windows-service`/`windows-sys` | 推論・カメラ・Web と並列ビルド、OS 依存を Windows に限定 |
+| `crates/tvg-interfaces-web`（インターフェース層） | `axum 0.8`、`async-stream`、埋め込み `assets/dashboard.html`、REST API / MJPEG | 3 つのインフラ Crate と 4 並列ビルド |
+| `crates/tv-guard-app`（pkg & bin: `tv-guard`） | メインループ統合、`clap` CLI、macOS `clang_rt.osx` 用 `build.rs` | `DirectML.dll` 出力と `Dockerfile` を変更なしで維持 |
+
+**増分ビルドとクロスプラットフォームの利点**
+
+- **Web 変更時は重依存をスキップ**：`assets/dashboard.html` や Web API の編集では ONNX とカメラ系 Crate を再ビルドしません。
+- **高速なアルゴリズムテスト**：`cargo test -p tvg-domain` でハードウェアなしに幾何・判定・追跡ロジックをサブ秒で検証できます。
+- **クリーンなクロスプラットフォーム CI**：厳密な `cfg(windows)` 分離により、Linux Docker と macOS CI が安定して通ります。
+- **既存ワークフロー互換**：`default-members = ["crates/tv-guard-app"]` により、`DirectML.dll` 出力や `Dockerfile` の互換性を保ちます。
+
 ---
 
 ## Web コンソール

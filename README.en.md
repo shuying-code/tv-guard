@@ -116,6 +116,28 @@ Beyond sending a pause key, TV Guard can display a local image to prevent childr
 - **On-demand MJPEG encoding**: runs on a dedicated thread; skips overlay and JPEG encoding completely when no browser is viewing.
 - **Zero full-frame copy preprocessing**: reuses input buffers for letterbox + normalization.
 
+### Why Split by Crate — Cargo Workspace Multi-Crate Parallelism
+
+In Rust, **Cargo Workspace multi-crate parallelism** is the most common and highest-ROI engineering approach for compile speed and maintainability. Cargo's concurrency and incremental cache unit is the **Crate** (not individual `.rs` files): inside a single crate, front-end type-checking and borrow-checking run single-threaded, and editing one file rebuilds the entire crate. With a wide, flat DAG Workspace, downstream crates compile in parallel as soon as upstream `.rmeta` metadata is emitted (without waiting for LLVM codegen). Combined with `default-members = ["crates/tv-guard-app"]`, `[target.'cfg(...)'.dependencies]`, and tiered profiles (`[profile.dev]` with `debug = "line-tables-only"` and `opt-level = 2` for dependencies, `[profile.release-fast]`, and `[profile.release]` with `lto = "thin"` / `thin LTO`), both cold and incremental builds stay fast.
+
+Previously, `tv-guard` bundled 5 heterogeneous native/async stacks (`ort` DirectML, `nokhwa` MSMF, `reqwest`, `axum 0.8`, `windows-service`/`windows-sys`) into one compilation unit alongside a legacy `domain/state.rs -> infrastructure` reverse dependency. The 6 Workspace members (`default-members = ["crates/tv-guard-app"]`) isolate those boundaries cleanly:
+
+| Layer / Crate | Isolated Heavy Deps or Decoupling Boundary | Direct Benefit |
+|---|---|---|
+| `crates/tvg-domain` (Domain) | TOML config schema, `config.example.toml`, geometry, zone policy, IoU tracker, event/state models, hardware traits; zero hardware/network heavy deps | Breaks the legacy `domain/state.rs -> infrastructure` reverse dep, emits `.rmeta` in ~1s, and enables sub-second offline algorithm unit tests |
+| `crates/tvg-infra-vision` (Infra) | YOLOv8n ONNX detector; isolates `ort`, `[target.'cfg(windows)'.dependencies]` `directml`, and `image` | Compiles in 4-way parallel with camera, actuators, and web; isolates inference rebuilds |
+| `crates/tvg-infra-camera` (Infra) | MSMF/RTSP/Mock camera capture; isolates `[target.'cfg(windows)'.dependencies]` `nokhwa` (`input-msmf`) | Compiles in parallel; keeps Linux Docker and macOS RTSP/Mock builds clean without Windows deps |
+| `crates/tvg-infra-actuators` (Infra) | ADB/Roku/HTTP/Command TV control, SAPI audio, overlay, Windows service, single-instance; isolates `reqwest` and `cfg(windows)` `windows-service`/`windows-sys` | Compiles in parallel; confines Windows system APIs strictly to `cfg(windows)` |
+| `crates/tvg-interfaces-web` (Interfaces) | Isolates `axum 0.8`, `async-stream`, embedded `assets/dashboard.html`, REST API & MJPEG stream | Compiles in 4-way parallel alongside the 3 infra crates; decouples UI/API work from hardware |
+| `crates/tv-guard-app` (pkg & bin: `tv-guard`) | Main loop orchestration, `clap` CLI, `build.rs` for macOS `clang_rt.osx` | Keeps `DirectML.dll` output and `Dockerfile` zero-change compatible |
+
+**Incremental & Cross-Platform Build Wins**
+
+- **Web edits skip heavy native stacks**: editing `assets/dashboard.html` or the Web API rebuilds only `tvg-interfaces-web` and `tv-guard-app`, skipping ONNX and camera crates.
+- **Fast pure-algorithm tests**: `cargo test -p tvg-domain` verifies geometry, zone policy, IoU tracking, and state logic offline in under a second.
+- **Clean cross-platform CI**: strict `cfg(windows)` isolation keeps `directml`, `nokhwa` (`input-msmf`), and `windows-service`/`windows-sys` out of Linux Docker and macOS CI builds.
+- **Zero-change workflow**: `default-members = ["crates/tv-guard-app"]` preserves default `cargo build` / `cargo run` ergonomics as well as `DirectML.dll` output and `Dockerfile` compatibility.
+
 ---
 
 ## Web Dashboard

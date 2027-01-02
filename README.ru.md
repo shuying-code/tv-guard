@@ -66,6 +66,28 @@ tv-guard-app (композиция / оркестрация / CLI)
 
 ![Пример экрана блокировки](assets/block-screen.png)
 
+### Зачем разделение на Crate — параллельный Cargo Workspace из 6 Crate
+
+В Rust **параллельный Cargo Workspace (multi-crate)** — самый распространённый и выгодный по ROI способ ускорить сборку и упростить сопровождение. Единица параллелизма и инкрементального кэша Cargo — это **Crate** (а не отдельные файлы `.rs`): внутри одного Crate проверка типов и borrow-checker работают в один поток, и любая правка пересобирает весь пакет. В широком плоском DAG Workspace зависимые Crate начинают компилироваться параллельно сразу после генерации `.rmeta` метаданных (не дожидаясь кодогенерации LLVM). Вместе с `default-members = ["crates/tv-guard-app"]`, `[target.'cfg(...)'.dependencies]` и трёхуровневыми профилями (`[profile.dev]` с `debug = "line-tables-only"` и `opt-level = 2` для зависимостей, `[profile.release-fast]` и `[profile.release]` с `lto = "thin"` / `thin LTO`) это ускоряет и холодную, и инкрементальную сборку.
+
+Раньше `tv-guard` объединял 5 разнородных нативных/асинхронных стеков (`ort` DirectML, `nokhwa` MSMF, `reqwest`, `axum 0.8`, `windows-service`/`windows-sys`) и устаревшую обратную зависимость `domain/state.rs -> infrastructure` в одной единице компиляции. Сейчас 6 участников Workspace (`default-members = ["crates/tv-guard-app"]`) чётко разделены:
+
+| Слой / Crate | Изолированные зависимости и граница | Прямой эффект |
+|---|---|---|
+| `crates/tvg-domain` (домен) | Схема TOML, `config.example.toml`, геометрия, политика зоны, IoU-трекер, модели событий/состояния, trait-интерфейсы (без тяжёлых зависимостей) | Разрывает обратную зависимость `domain/state.rs -> infrastructure`, выдаёт `.rmeta` за ~1s и даёт субсекундные офлайн-тесты |
+| `crates/tvg-infra-vision` (инфра) | Детектор YOLOv8n ONNX; изолирует `ort`, `[target.'cfg(windows)'.dependencies]` `directml` и `image` | Компилируется параллельно в 4 потока с камерой, актуаторами и Web |
+| `crates/tvg-infra-camera` (инфра) | Захват MSMF/RTSP/Mock; изолирует `[target.'cfg(windows)'.dependencies]` `nokhwa` (`input-msmf`) | Сохраняет чистые сборки Linux Docker / macOS RTSP/Mock без зависимостей Windows |
+| `crates/tvg-infra-actuators` (инфра) | ADB/Roku/HTTP/Command, SAPI-аудио, оверлей, служба Windows, single-instance; изолирует `reqwest` и `cfg(windows)` `windows-service`/`windows-sys` | Параллельная сборка и строгая изоляция Windows API |
+| `crates/tvg-interfaces-web` (интерфейсы) | `axum 0.8`, `async-stream`, встроенный `assets/dashboard.html`, REST API и MJPEG-поток | 4-поточная параллельная сборка рядом с 3 инфраструктурными Crate |
+| `crates/tv-guard-app` (pkg и bin: `tv-guard`) | Оркестрация главного цикла, `clap` CLI, `build.rs` для macOS `clang_rt.osx` | Полная совместимость вывода `DirectML.dll` и `Dockerfile` без изменений |
+
+**Выигрыш в инкрементальной и кроссплатформенной сборке**
+
+- **Правки Web не трогают тяжёлые стеки**: изменение `assets/dashboard.html` или Web API пропускает ONNX и камеру.
+- **Быстрые тесты алгоритмов**: `cargo test -p tvg-domain` проверяет геометрию, политику и трекер офлайн быстрее секунды.
+- **Чистый кроссплатформенный CI**: строгая изоляция `cfg(windows)` сохраняет зелёными сборки Linux Docker и macOS CI.
+- **Без ломки привычного потока**: `default-members = ["crates/tv-guard-app"]` сохраняет совместимость с `DirectML.dll` и `Dockerfile`.
+
 ---
 
 ## Веб-консоль
